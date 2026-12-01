@@ -88,7 +88,7 @@ const TreeView = ({ nodes }: { nodes: TreeNode[] }) => {
 
 export default function RepoAnalysisPage() {
   const { id } = useParams();
-  const { token, logout, email, apiFetch } = useAuth();
+  const { logout, email, apiFetch } = useAuth();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,9 +101,7 @@ export default function RepoAnalysisPage() {
       setLoading(true);
       setError('');
       try {
-        const res = await apiFetch(`${API_BASE_URL}/api/analyses/${id}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await apiFetch(`${API_BASE_URL}/api/analyses/${id}`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load analysis');
         setAnalysis(data.analysis as Analysis);
@@ -115,7 +113,7 @@ export default function RepoAnalysisPage() {
     };
 
     fetchAnalysis();
-  }, [id, token, apiFetch]);
+  }, [id, apiFetch]);
 
   useEffect(() => {
     const fetchFiles = async () => {
@@ -123,9 +121,7 @@ export default function RepoAnalysisPage() {
 
       setFilesError('');
       try {
-        const res = await apiFetch(`${API_BASE_URL}/api/analyses/${analysis.id}/files`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await apiFetch(`${API_BASE_URL}/api/analyses/${analysis.id}/files`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load file tree');
         setFiles(Array.isArray(data.files) ? data.files : []);
@@ -135,7 +131,7 @@ export default function RepoAnalysisPage() {
     };
 
     fetchFiles();
-  }, [analysis, token, apiFetch]);
+  }, [analysis, apiFetch]);
 
   const tree = useMemo(() => buildTree(files.map((file) => file.path)), [files]);
 

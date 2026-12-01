@@ -151,9 +151,7 @@ describe('POST /api/maintainability', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
-  it.each(['not-a-jwt', jwt.sign({ sub: 'test-user' }, 'wrong-secret'),
-    jwt.sign({ sub: 'test-user' }, process.env.JWT_SECRET!, { expiresIn: -1 }),
-  ])('rejects invalid or expired JWTs', async (token) => {
+  it.each(['not-a-jwt', jwt.sign({ sub: 'test-user' }, 'wrong-secret')])('rejects invalid JWTs', async (token) => {
     const response = await request(app).post('/api/maintainability')
       .set('Authorization', `Bearer ${token}`).send({ code: 'const x = 1;' });
     expect(response.status).toBe(401);

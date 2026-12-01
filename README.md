@@ -71,7 +71,7 @@ Voltix AI aims to:
 The app now includes a React/Vite frontend and an Express/Prisma/PostgreSQL backend.
 Implemented features include GitHub/ZIP imports, code browsing, AI explanations,
 documentation generation, maintainability reviews, and saved analyses.
-Sign-in uses email/password JWT auth; Stripe billing notes remain in
+Sign-in uses Auth0 (Google and GitHub); setup and Stripe billing notes are in
 [Authentication and billing](documentation/auth0-billing.md).
 
 - All system functionality is captured as **user stories** in GitHub Issues

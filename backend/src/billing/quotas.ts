@@ -7,13 +7,7 @@ export const PLAN_LIMITS = {
   PRO: { chatMessages: 500, savedProjects: 20 },
 } as const;
 
-// ponytail: AUTH_BYPASS local-only; infinite quotas so UI work isn't blocked by FREE plan.
-export function limitsFor(plan: User['plan']) {
-  if (process.env.AUTH_BYPASS === 'true') {
-    return { chatMessages: Number.MAX_SAFE_INTEGER, savedProjects: Number.MAX_SAFE_INTEGER };
-  }
-  return PLAN_LIMITS[plan];
-}
+export const limitsFor = (plan: User['plan']) => PLAN_LIMITS[plan];
 
 export const usageMonth = (now = new Date()) => now.toISOString().slice(0, 7);
 

@@ -1,77 +1,89 @@
+import { createServer, Server } from 'node:http';
+import { AddressInfo } from 'node:net';
+import { generateKeyPairSync } from 'node:crypto';
 import express from 'express';
 import request from 'supertest';
-import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
-const mockFindFirst = jest.fn();
+const mockFindUnique = jest.fn();
 const mockCreate = jest.fn();
 jest.mock('../database/prismaClient', () => ({
-  prisma: { user: { findFirst: mockFindFirst, create: mockCreate } },
+  prisma: { user: { findUnique: mockFindUnique, create: mockCreate } },
 }));
 
 import authRouter from '../api/auth';
 
-const app = express();
-app.use(express.json());
-app.use('/api/auth', authRouter);
+const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const audience = 'https://voltix-api.test';
+let issuer = '';
+let server: Server;
+let app: express.Express;
 
-const user = {
-  id: 'user-1',
-  email: 'dev@example.com',
-  passwordHash: '',
+const sign = (claims: object, opts: jwt.SignOptions = {}) => jwt.sign(claims, keys.privateKey, {
+  algorithm: 'RS256', keyid: 'k1', issuer, audience, expiresIn: '1h', ...opts,
+});
+const me = (token?: string) => {
+  const req = request(app).get('/api/auth/me');
+  return token ? req.set('Authorization', `Bearer ${token}`) : req;
 };
 
+// A local stand-in for the Auth0 tenant: discovery, JWKS, and /userinfo.
 beforeAll(async () => {
-  user.passwordHash = await bcrypt.hash('secret-pass', 4);
-});
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
-it('registers a new user', async () => {
-  mockFindFirst.mockResolvedValue(null);
-  mockCreate.mockResolvedValue({ id: user.id, email: user.email });
-  const response = await request(app).post('/api/auth/register').send({
-    email: 'Dev@Example.com',
-    password: 'secret-pass',
-    name: 'Dev',
+  server = createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/.well-known/openid-configuration') {
+      res.end(JSON.stringify({ issuer, jwks_uri: `${issuer}jwks.json` }));
+    } else if (req.url === '/jwks.json') {
+      res.end(JSON.stringify({ keys: [{ ...keys.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' }] }));
+    } else if (req.url === '/userinfo') {
+      res.end(JSON.stringify({ sub: 'github|42', email: 'Dev@Example.com', name: 'Dev' }));
+    } else {
+      res.statusCode = 404;
+      res.end('{}');
+    }
   });
-  expect(response.status).toBe(201);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  process.env.AUTH0_ISSUER_BASE_URL = issuer;
+  process.env.AUTH0_AUDIENCE = audience;
+
+  app = express();
+  app.use('/api/auth', authRouter);
+});
+
+afterAll(() => new Promise((resolve) => server.close(resolve)));
+beforeEach(() => jest.clearAllMocks());
+
+it('rejects missing, forged, expired, and wrong-audience tokens', async () => {
+  const forged = jwt.sign({ sub: 'github|42' }, 'not-the-key', { issuer, audience });
+  expect((await me()).status).toBe(401);
+  expect((await me(forged)).status).toBe(401);
+  expect((await me(sign({ sub: 'github|42' }, { expiresIn: -10 }))).status).toBe(401);
+  expect((await me(sign({ sub: 'github|42' }, { audience: 'https://other' }))).status).toBe(401);
+  expect(mockFindUnique).not.toHaveBeenCalled();
+});
+
+it('maps a known Auth0 subject to the internal user id', async () => {
+  mockFindUnique.mockResolvedValue({ id: 'uuid-1', email: 'dev@example.com' });
+  const res = await me(sign({ sub: 'github|42' }));
+  expect(res.status).toBe(200);
+  expect(res.body.user).toEqual({ id: 'uuid-1', email: 'dev@example.com' });
+  expect(mockCreate).not.toHaveBeenCalled();
+});
+
+it('creates the user from /userinfo on first login', async () => {
+  mockFindUnique.mockResolvedValue(null);
+  mockCreate.mockResolvedValue({ id: 'uuid-2', email: 'dev@example.com' });
+  const res = await me(sign({ sub: 'github|42' }));
+  expect(res.status).toBe(200);
   expect(mockCreate).toHaveBeenCalledWith({
-    data: expect.objectContaining({ email: 'dev@example.com', name: 'Dev' }),
+    data: { auth0UserId: 'github|42', email: 'dev@example.com', name: 'Dev' },
   });
 });
 
-it('logs in and returns a JWT whose sub is the user id', async () => {
-  mockFindFirst.mockResolvedValue(user);
-  const response = await request(app).post('/api/auth/login').send({
-    email: user.email,
-    password: 'secret-pass',
-  });
-  expect(response.status).toBe(200);
-  const payload = jwt.verify(response.body.token, process.env.JWT_SECRET!) as jwt.JwtPayload;
-  expect(payload.sub).toBe(user.id);
-  expect(payload.email).toBe(user.email);
-});
-
-it('rejects bad passwords', async () => {
-  mockFindFirst.mockResolvedValue(user);
-  const response = await request(app).post('/api/auth/login').send({
-    email: user.email,
-    password: 'wrong',
-  });
-  expect(response.status).toBe(401);
-});
-
-it('serves /me for a valid JWT', async () => {
-  const token = jwt.sign({ sub: user.id, email: user.email }, process.env.JWT_SECRET!, { expiresIn: '1h' });
-  const response = await request(app).get('/api/auth/me').auth(token, { type: 'bearer' });
-  expect(response.status).toBe(200);
-  expect(response.body.user).toEqual({ id: user.id, email: user.email });
-});
-
-it('rejects /me without a token', async () => {
-  const response = await request(app).get('/api/auth/me');
-  expect(response.status).toBe(401);
+it('refuses to create a user when /userinfo is for a different subject', async () => {
+  mockFindUnique.mockResolvedValue(null);
+  const res = await me(sign({ sub: 'google-oauth2|7' }));
+  expect(res.status).toBe(503);
+  expect(mockCreate).not.toHaveBeenCalled();
 });

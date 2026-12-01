@@ -145,7 +145,7 @@ function MaintainabilityPanel({
 }
 
 export default function DashboardPage() {
-  const { email, logout, token, apiFetch } = useAuth();
+  const { email, logout, apiFetch } = useAuth();
   const [projectRevision, setProjectRevision] = useState(0);
   const [importQuotaExceeded, setImportQuotaExceeded] = useState(false);
   const [explanation, setExp] = useState('');
@@ -205,14 +205,11 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const fetchAnalyses = async () => {
-      if (!token) return;
       setAnalysesLoading(true);
       setAnalysesError('');
       setDeleteError('');
       try {
-        const res = await apiFetch(`${API_BASE_URL}/api/analyses`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await apiFetch(`${API_BASE_URL}/api/analyses`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to fetch analyses');
         setAnalyses(Array.isArray(data.analyses) ? data.analyses : []);
@@ -224,17 +221,13 @@ export default function DashboardPage() {
     };
 
     fetchAnalyses();
-  }, [token, apiFetch]);
+  }, [apiFetch]);
 
   const deleteAnalysis = async (analysisId: string) => {
-    if (!token) return;
     setDeletingId(analysisId);
     setDeleteError('');
     try {
-      const res = await apiFetch(`${API_BASE_URL}/api/analyses/${analysisId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiFetch(`${API_BASE_URL}/api/analyses/${analysisId}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete analysis');
       setAnalyses((prev) => prev.filter((analysis) => analysis.id !== analysisId));
@@ -301,10 +294,7 @@ export default function DashboardPage() {
     }
     return runImport(() => apiFetch(IMPORT_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: trimmed }),
     }), 'GitHub import failed.');
   };
@@ -314,7 +304,6 @@ export default function DashboardPage() {
     body.append('file', f);
     return runImport(() => apiFetch(ZIP_IMPORT_URL, {
       method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
       body,
     }), 'ZIP import failed.');
   };
@@ -337,7 +326,7 @@ export default function DashboardPage() {
   };
 
   const explainSelectedFile = async (url: string, extra?: Record<string, unknown>) => {
-    if (!selectedFile || !token) return;
+    if (!selectedFile) return;
     const requestId = ++explainRequestId.current;
     setStatus('loading');
     setExp('');
@@ -351,10 +340,7 @@ export default function DashboardPage() {
     try {
       const res = await apiFetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: selectedFile.content,
           filename: selectedFile.name,
@@ -401,7 +387,7 @@ export default function DashboardPage() {
   };
 
   const reviewSelectedFile = async () => {
-    if (!selectedFile || !token) return;
+    if (!selectedFile) return;
     const requestId = ++reviewRequestId.current;
     setReviewStatus('loading');
     setReviewError('');
@@ -412,10 +398,7 @@ export default function DashboardPage() {
     try {
       const res = await apiFetch(REVIEW_URL, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: selectedFile.content,
           filename: selectedFile.name,
@@ -431,17 +414,14 @@ export default function DashboardPage() {
   };
 
   const documentSelectedFile = async () => {
-    if (!selectedFile || !token) return;
+    if (!selectedFile) return;
     const { path } = selectedFile;
     setDocStatus('loading');
     setDocError('');
     try {
       const res = await apiFetch(DOCUMENT_URL, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: selectedFile.content,
           filename: selectedFile.name,
@@ -553,11 +533,6 @@ export default function DashboardPage() {
 
   const saveAnalysis = async (text: string) => {
     if (!text || !selectedFile) return;
-    if (!token) {
-      setSaveError('Please login first.');
-      setSaveState('error');
-      return;
-    }
 
     const repositoryLabel = importMeta
       ? `${importLabel(importMeta)}:${selectedFile.path}`
@@ -568,10 +543,7 @@ export default function DashboardPage() {
     try {
       const res = await apiFetch(`${API_BASE_URL}/api/analyses`, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           repositoryUrl: repositoryLabel,
           explanation: text,
@@ -586,9 +558,7 @@ export default function DashboardPage() {
       }
       setSaveState('saved');
 
-      const refreshed = await apiFetch(`${API_BASE_URL}/api/analyses`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const refreshed = await apiFetch(`${API_BASE_URL}/api/analyses`);
       const refreshedData = await refreshed.json();
       if (refreshed.ok) {
         setAnalyses(Array.isArray(refreshedData.analyses) ? refreshedData.analyses : []);
@@ -632,7 +602,7 @@ export default function DashboardPage() {
   openProjectRef.current = openProject;
 
   useEffect(() => {
-    if (!token || restoredProject.current) return;
+    if (restoredProject.current) return;
     restoredProject.current = true;
     let id: string | null = null;
     try { id = sessionStorage.getItem(OPEN_PROJECT_KEY); } catch { return; }
@@ -652,7 +622,7 @@ export default function DashboardPage() {
       } catch { /* aborted, or the project will still be there on the next visit */ }
     })();
     return () => controller.abort();
-  }, [token, apiFetch]);
+  }, [apiFetch]);
 
   // Saved analyses link here as /dashboard?project=<id> to reopen the stored files.
   const [searchParams] = useSearchParams();
