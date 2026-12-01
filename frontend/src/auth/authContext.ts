@@ -1,14 +1,13 @@
 import { createContext, useContext } from 'react';
 
-type AuthResult = { ok: true } | { ok: false; error: string };
+type Connection = 'google-oauth2' | 'github';
 
 interface AuthContextValue {
-  token: string;
   email: string;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<AuthResult>;
-  register: (email: string, password: string, name?: string) => Promise<AuthResult>;
+  error: string;
+  login: (connection: Connection) => Promise<void>;
   logout: () => void;
   apiFetch: (input: string, init?: RequestInit) => Promise<Response>;
 }
@@ -22,4 +21,4 @@ function useAuth() {
 }
 
 export { AuthContext, useAuth };
-export type { AuthContextValue, AuthResult };
+export type { AuthContextValue, Connection };

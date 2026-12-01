@@ -1,81 +1,66 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import type { ReactNode } from 'react';
-import { API_BASE_URL } from '../config';
-import { AuthContext, type AuthContextValue, type AuthResult } from './authContext';
+import { Auth0Provider, useAuth0 } from '@auth0/auth0-react';
+import { AuthContext, type AuthContextValue } from './authContext';
 
-const tokenKey = 'voltix_token';
-const emailKey = 'voltix_email';
+const domain = import.meta.env.VITE_AUTH0_DOMAIN;
+const clientId = import.meta.env.VITE_AUTH0_CLIENT_ID;
+const audience = import.meta.env.VITE_AUTH0_AUDIENCE;
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState(() => localStorage.getItem(tokenKey) || '');
-  const [email, setEmail] = useState(() => localStorage.getItem(emailKey) || '');
+if (!domain || !clientId || !audience) {
+  throw new Error('Set VITE_AUTH0_DOMAIN, VITE_AUTH0_CLIENT_ID and VITE_AUTH0_AUDIENCE in frontend/.env');
+}
+
+const authRedirect = () => `${window.location.origin}/auth`;
+
+function AuthBridge({ children }: { children: ReactNode }) {
+  const { user, isAuthenticated, isLoading, error, loginWithRedirect, logout: auth0Logout, getAccessTokenSilently } = useAuth0();
 
   const logout = useCallback(() => {
-    setToken('');
-    setEmail('');
-    localStorage.removeItem(tokenKey);
-    localStorage.removeItem(emailKey);
-  }, []);
-
-  const login = async (userEmail: string, password: string): Promise<AuthResult> => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: userEmail, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error || 'Login failed' };
-      }
-
-      setToken(data.token);
-      setEmail(userEmail);
-      localStorage.setItem(tokenKey, data.token);
-      localStorage.setItem(emailKey, userEmail);
-      return { ok: true };
-    } catch (err: unknown) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Login failed' };
-    }
-  };
-
-  const register = async (userEmail: string, password: string, name?: string): Promise<AuthResult> => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: userEmail, password, name }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error || 'Registration failed' };
-      }
-
-      return await login(userEmail, password);
-    } catch (err: unknown) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Registration failed' };
-    }
-  };
+    void auth0Logout({ logoutParams: { returnTo: authRedirect() } });
+  }, [auth0Logout]);
 
   const apiFetch = useCallback(async (input: string, init?: RequestInit) => {
+    let token: string | undefined;
+    try {
+      token = await getAccessTokenSilently();
+    } catch (err) {
+      logout();
+      throw err;
+    }
     const headers = new Headers(init?.headers);
-    const activeToken = token || localStorage.getItem(tokenKey) || '';
-    if (activeToken) headers.set('Authorization', `Bearer ${activeToken}`);
+    headers.set('Authorization', `Bearer ${token}`);
     const response = await fetch(input, { ...init, headers });
     if (response.status === 401) logout();
     return response;
-  }, [token, logout]);
+  }, [getAccessTokenSilently, logout]);
 
   const value: AuthContextValue = {
-    token,
-    email,
-    isAuthenticated: Boolean(token),
-    isLoading: false,
-    login,
-    register,
+    email: user?.email ?? '',
+    isAuthenticated,
+    isLoading,
+    error: error ? 'Sign-in was canceled or failed. Please try again.' : '',
+    login: (connection) => loginWithRedirect({ authorizationParams: { connection, prompt: 'select_account' } }),
     logout,
     apiFetch,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  // localStorage cache + refresh tokens keep the session across reloads when
+  // browsers block the third-party cookies that silent iframe auth relies on.
+  return (
+    <Auth0Provider
+      domain={domain}
+      clientId={clientId}
+      authorizationParams={{ redirect_uri: authRedirect(), audience, scope: 'openid profile email' }}
+      cacheLocation="localstorage"
+      useRefreshTokens
+      useRefreshTokensFallback
+    >
+      <AuthBridge>{children}</AuthBridge>
+    </Auth0Provider>
+  );
 }
