@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth, type Connection } from '../auth/authContext';
 
 export default function AuthPage() {
   const { login, error } = useAuth();
+  const [searchParams] = useSearchParams();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
 
@@ -11,7 +12,8 @@ export default function AuthPage() {
     setPending(true);
     setFailure('');
     try {
-      await login(connection);
+      const returnTo = searchParams.get('returnTo');
+      await login(connection, returnTo?.startsWith('/') ? returnTo : undefined);
     } catch {
       setFailure('Could not open sign-in. Please try again.');
       setPending(false);

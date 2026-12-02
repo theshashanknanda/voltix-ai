@@ -8,7 +8,7 @@ import CodeViewer from '../components/CodeViewer';
 import FileTree from '../components/FileTree';
 import { findLocalImports } from '../localImports';
 import SavedProjects from '../components/SavedProjects';
-import type { ProjectSnapshot } from '../components/SavedProjects';
+import type { ProjectRole, ProjectSnapshot } from '../components/SavedProjects';
 import ChatPanel, { rememberOpenProject, OPEN_PROJECT_KEY } from '../components/ChatPanel';
 
 const API_URL = `${API_BASE_URL}/api/explain`;
@@ -172,6 +172,7 @@ export default function DashboardPage() {
   const [openTabPaths, setOpenTabPaths] = useState<string[]>([]);
   const [treeWidth, setTreeWidth] = useState(180);
   const [savedProjectId, setSavedProjectId] = useState<string | null>(null);
+  const [projectRole, setProjectRole] = useState<ProjectRole>('OWNER');
   const projectEpoch = useRef(0);
   const restoredProject = useRef(false);
   const openProjectRef = useRef<(project: ProjectSnapshot) => void>(() => {});
@@ -270,6 +271,7 @@ export default function DashboardPage() {
       setImportStatus('success');
       const nextProjectId = typeof data.projectId === 'string' ? data.projectId : null;
       setSavedProjectId(nextProjectId);
+      setProjectRole('OWNER');
       rememberOpenProject(nextProjectId);
       setProjectRevision(revision => revision + 1);
       if (files[0]) {
@@ -547,7 +549,8 @@ export default function DashboardPage() {
         body: JSON.stringify({
           repositoryUrl: repositoryLabel,
           explanation: text,
-          projectId: savedProjectId,
+          // Analyses linked to a project expose its files, so only link projects you own.
+          projectId: projectRole === 'OWNER' ? savedProjectId : null,
         }),
       });
       const data = await res.json();
@@ -589,6 +592,7 @@ export default function DashboardPage() {
     setImportStatus('success');
     setImportWarning(project.metadata.warning ?? '');
     setSavedProjectId(project.id);
+    setProjectRole(project.role ?? 'OWNER');
     rememberOpenProject(project.id);
     if (project.files[0]) {
       setOpenTabPaths([project.files[0].path]);
@@ -644,6 +648,8 @@ export default function DashboardPage() {
   }, [linkedProject, apiFetch]);
 
   const showCodeViewerLayout = importedFiles.length > 0;
+  // Chat stores history and applies edits on the project, so viewers do not get it.
+  const showChat = Boolean(savedProjectId) && projectRole !== 'VIEWER';
   const aiBusy = status === 'loading' || reviewStatus === 'loading' || docStatus === 'loading';
   const openTabs = openTabPaths
     .map((path) => (selectedFile?.path === path ? selectedFile : importedFiles.find((f) => f.path === path)))
@@ -853,11 +859,12 @@ export default function DashboardPage() {
                   <span className="accent">{importLabel(importMeta)}</span>
                   {importMeta.branch && <span className="pill">{importMeta.branch}</span>}
                   <span className="pill">{importedFiles.length} files</span>
+                  {savedProjectId && projectRole !== 'OWNER' && <span className="pill">{projectRole === 'EDITOR' ? 'Editor' : 'Viewer'}</span>}
                 </div>
               )}
             </div>
 
-            <section className={`code-layout${savedProjectId ? ' with-chat' : ''}`}>
+            <section className={`code-layout${showChat ? ' with-chat' : ''}`}>
               <div
                 className="code-layout-left"
                 style={{ ['--file-tree-width' as string]: `${treeWidth}px` }}
@@ -1010,7 +1017,7 @@ export default function DashboardPage() {
                   onSelect={setHighlight}
                 />
               </div>
-              {savedProjectId && (
+              {showChat && savedProjectId && (
                 <ChatPanel
                   key={savedProjectId}
                   projectId={savedProjectId}
