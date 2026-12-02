@@ -4,6 +4,7 @@ import AuthPage from './pages/AuthPage'
 import DashboardPage from './pages/DashboardPage'
 import RepoAnalysisPage from './pages/RepoAnalysisPage'
 import NotFoundPage from './pages/NotFoundPage'
+import SharedProjectPage from './pages/SharedProjectPage'
 import ProtectedRoute from './routes/ProtectedRoute'
 import PublicRoute from './routes/PublicRoute'
 import { AuthProvider } from './auth/AuthProvider'
@@ -50,6 +51,8 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/shared/analysis/:token" element={<RepoAnalysisPage />} />
+          <Route path="/shared/project/:token" element={<SharedProjectPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>

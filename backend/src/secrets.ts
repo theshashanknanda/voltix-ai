@@ -2,6 +2,8 @@ import path from 'path';
 
 export const SECRET_MESSAGE =
   'This file looks like it contains a secret (a private key or credential), so it was not sent to the AI model. Remove the secret and try again.';
+export const SHARE_SECRET_MESSAGE =
+  'This contains what looks like a secret (a private key or credential), so it cannot be shared. Remove the secret and try again.';
 
 const SECRET_FILE = /^(\.env(\..+)?|id_(rsa|dsa|ecdsa|ed25519))$|\.(pem|key|p12|pfx)$/i;
 

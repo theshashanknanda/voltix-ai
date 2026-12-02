@@ -1,10 +1,11 @@
+import { randomBytes } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { prisma } from '../database/prismaClient';
 import requireAuth, { AuthenticatedRequest } from '../middleware/requireAuth';
 import { respondError } from '../errors';
 import { EDITS_ONLY_MESSAGE, languageForFilename } from './explainCode';
-import { containsSecret, isSecretPath, SECRET_MESSAGE } from '../secrets';
+import { containsSecret, isSecretPath, SECRET_MESSAGE, SHARE_SECRET_MESSAGE } from '../secrets';
 
 const router = Router();
 export const projectFiles = {
@@ -14,7 +15,7 @@ router.get('/projects', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const projects = await prisma.project.findMany({
       where: { userId: req.user!.id }, orderBy: { createdAt: 'desc' },
-      select: { id: true, source: true, label: true, createdAt: true },
+      select: { id: true, source: true, label: true, createdAt: true, shareToken: true },
     });
     res.json({ projects });
   } catch (error) { respondError(res, error, 'Unable to load saved projects.'); }
@@ -34,6 +35,44 @@ router.delete('/projects/:id', requireAuth, async (req: AuthenticatedRequest, re
     if (!deleted.count) { res.status(404).json({ error: 'Project not found.' }); return; }
     res.json({ ok: true });
   } catch (error) { respondError(res, error, 'Unable to remove saved project.'); }
+});
+router.post('/projects/:id/share', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const project = await prisma.project.findFirst({
+      where: { id: String(req.params.id), userId: req.user!.id },
+      select: { id: true, shareToken: true, files: { select: { path: true, content: true } }, analyses: { select: { explanation: true } } },
+    });
+    if (!project) { res.status(404).json({ error: 'Project not found.' }); return; }
+    if (project.shareToken) { res.json({ shareToken: project.shareToken }); return; }
+    if (project.files.some(file => isSecretPath(file.path) || containsSecret(file.content))
+      || project.analyses.some(analysis => containsSecret(analysis.explanation))) {
+      res.status(400).json({ error: SHARE_SECRET_MESSAGE }); return;
+    }
+    const { shareToken } = await prisma.project.update({
+      where: { id: project.id }, data: { shareToken: randomBytes(24).toString('base64url') }, select: { shareToken: true },
+    });
+    res.json({ shareToken });
+  } catch (error) { respondError(res, error, 'Unable to share project.'); }
+});
+router.delete('/projects/:id/share', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const revoked = await prisma.project.updateMany({ where: { id: String(req.params.id), userId: req.user!.id }, data: { shareToken: null } });
+    if (!revoked.count) { res.status(404).json({ error: 'Project not found.' }); return; }
+    res.json({ ok: true });
+  } catch (error) { respondError(res, error, 'Unable to revoke share link.'); }
+});
+router.get('/shared/projects/:token', async (req, res) => {
+  try {
+    const project = await prisma.project.findUnique({
+      where: { shareToken: String(req.params.token) },
+      select: {
+        label: true, source: true, metadata: true, createdAt: true, files: projectFiles,
+        analyses: { select: { id: true, repositoryUrl: true, explanation: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+      },
+    });
+    if (!project) { res.status(404).json({ error: 'This shared project is unavailable.' }); return; }
+    res.json({ project });
+  } catch (error) { respondError(res, error, 'Unable to load shared project.'); }
 });
 
 function savedFiles(value: unknown): Record<string, unknown>[] {
