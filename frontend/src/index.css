@@ -175,6 +175,10 @@ h3,
 	overflow: hidden;
 }
 
+.hero-demo .code-viewer-body {
+	overflow: auto !important;
+}
+
 .eyebrow {
 	color: var(--accent-2);
 	font-size: 0.75rem;
