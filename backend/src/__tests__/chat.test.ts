@@ -5,28 +5,42 @@ import express from 'express';
 const mockCreate = jest.fn();
 const mockFind = jest.fn();
 const mockProjectUpdate = jest.fn(async ({ data }) => data);
-const mockFileUpdate = jest.fn(async ({ data }) => data);
+const mockFileUpdateMany = jest.fn(async () => ({ count: 1 }));
+const mockFileFindFirst = jest.fn();
+const mockFileFindFirstOrThrow = jest.fn();
+const mockActivityCreate = jest.fn();
+const mockActivityFindMany = jest.fn(async () => []);
+const mockActivityDeleteMany = jest.fn();
 let mockUser: Record<string, unknown>;
-const mockTx = {
+const mockDb: Record<string, any> = {
   $queryRaw: jest.fn(),
   user: {
     findUnique: jest.fn(async () => mockUser),
     update: jest.fn(async ({ data }) => Object.assign(mockUser, data)),
   },
+  project: {
+    findFirst: jest.fn(async ({ where }) => ({ id: where.id, userId: 'test-user', members: [] })),
+    findUnique: mockFind,
+    update: mockProjectUpdate,
+  },
+  projectFile: {
+    updateMany: mockFileUpdateMany,
+    findFirst: mockFileFindFirst,
+    findFirstOrThrow: mockFileFindFirstOrThrow,
+  },
+  projectActivity: {
+    create: mockActivityCreate,
+    findMany: mockActivityFindMany,
+    deleteMany: mockActivityDeleteMany,
+  },
 };
+mockDb.$transaction = (work: (tx: unknown) => Promise<unknown>) => work(mockDb);
 
 jest.mock('openai', () => jest.fn().mockImplementation(() => ({
   chat: { completions: { create: mockCreate } },
 })));
 jest.mock('../database/prismaClient', () => ({
-  prisma: {
-    project: {
-      findFirst: jest.fn(async ({ where }) => ({ id: where.id, userId: 'test-user', members: [] })),
-      findUnique: mockFind, update: mockProjectUpdate,
-    },
-    projectFile: { update: mockFileUpdate },
-    $transaction: (work: (tx: unknown) => Promise<unknown>) => work(mockTx),
-  },
+  prisma: mockDb,
 }));
 
 import chatRouter from '../api/chat';
@@ -40,13 +54,18 @@ app.use(express.json());
 app.use('/api', chatRouter);
 app.use('/api', projectRouter);
 
-const file = (path: string, content: string) => ({ path, name: path, content, language: 'javascript' });
+const file = (path: string, content: string) => ({ path, name: path, content, language: 'javascript', version: 1 });
 const reply = (content: string) => mockCreate.mockResolvedValue({ choices: [{ message: { content } }] });
 const promptText = () => JSON.stringify(mockCreate.mock.calls[0][0].messages);
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockUser = { id: 'test-user', plan: 'FREE', usageMonth: usageMonth(), chatMessagesUsed: 0 };
+  mockFileUpdateMany.mockResolvedValue({ count: 1 });
+  mockFileFindFirstOrThrow.mockImplementation(async ({ where }: { where: { path: string } }) => ({
+    path: where.path, name: where.path, content: 'function sum() {}\n', language: 'javascript', version: 2,
+  }));
+  mockActivityFindMany.mockResolvedValue([]);
 });
 
 const send = (body: object) => request(app).post('/api/chat').set(authHeader()).send(body);
@@ -193,7 +212,7 @@ describe('file edit suggestions', () => {
     expect(response.body.answer).toContain('Renamed add to sum.');
     expect(mockProjectUpdate).toHaveBeenCalledTimes(1);
     expect(mockProjectUpdate.mock.calls[0][0].data.files).toBeUndefined();
-    expect(mockFileUpdate).not.toHaveBeenCalled();
+    expect(mockFileUpdateMany).not.toHaveBeenCalled();
   });
 
   it('returns 400 for an empty edit or a path outside the project and writes nothing', async () => {
@@ -209,7 +228,7 @@ describe('file edit suggestions', () => {
     expect(outside.status).toBe(400);
     expect(outside.body.error).toBe('That file is not in this project.');
     expect(mockProjectUpdate).not.toHaveBeenCalled();
-    expect(mockFileUpdate).not.toHaveBeenCalled();
+    expect(mockFileUpdateMany).not.toHaveBeenCalled();
   });
 
   it('explains that edits are only available for the seven supported languages', async () => {
@@ -225,7 +244,7 @@ describe('file edit suggestions', () => {
     expect(response.body.answer).toContain(EDITS_ONLY_MESSAGE);
     expect(response.body.suggestion).toBeNull();
     expect(mockCreate).not.toHaveBeenCalled();
-    expect(mockFileUpdate).not.toHaveBeenCalled();
+    expect(mockFileUpdateMany).not.toHaveBeenCalled();
     expect(mockProjectUpdate.mock.calls[0][0].data.files).toBeUndefined();
   });
 
@@ -236,30 +255,34 @@ describe('file edit suggestions', () => {
       chat: [{ role: 'assistant', content: 'Renamed.', suggestion: { path: 'src/app.js', content: 'function sum() {}\n', status: 'pending' } }],
     });
     const applied = await request(app).post('/api/projects/project-1/files').set(authHeader())
-      .send({ path: 'src/app.js', content: 'function sum() {}\n' });
+      .send({ path: 'src/app.js', content: 'function sum() {}\n', expectedVersion: 1 });
 
     expect(applied.status).toBe(200);
     expect(applied.body.message).toBe('Edit applied to src/app.js.');
-    expect(mockFileUpdate).toHaveBeenCalledTimes(1);
-    expect(mockFileUpdate).toHaveBeenCalledWith({ where: { id: 'file-app' }, data: { content: 'function sum() {}\n' } });
+    expect(applied.body.version).toBe(2);
+    expect(mockFileUpdateMany).toHaveBeenCalledTimes(1);
+    expect(mockFileUpdateMany).toHaveBeenCalledWith({
+      where: { projectId: 'project-1', path: 'src/app.js', version: 1 },
+      data: { content: 'function sum() {}\n', version: { increment: 1 } },
+    });
     expect(mockProjectUpdate.mock.calls[0][0].data.files).toBeUndefined();
     expect(mockProjectUpdate.mock.calls[0][0].data.chat[0].suggestion.status).toBe('applied');
 
     mockProjectUpdate.mockClear();
-    mockFileUpdate.mockClear();
+    mockFileUpdateMany.mockClear();
     const secret = await request(app).post('/api/projects/project-1/files').set(authHeader())
-      .send({ path: 'src/app.js', content: 'const password = "hunter2xyz";\n' });
+      .send({ path: 'src/app.js', content: 'const password = "hunter2xyz";\n', expectedVersion: 1 });
     const missing = await request(app).post('/api/projects/project-1/files').set(authHeader())
-      .send({ path: 'nope.js', content: 'function sum() {}\n' });
+      .send({ path: 'nope.js', content: 'function sum() {}\n', expectedVersion: 1 });
     const anonymous = await request(app).post('/api/projects/project-1/files')
-      .send({ path: 'src/app.js', content: 'function sum() {}\n' });
+      .send({ path: 'src/app.js', content: 'function sum() {}\n', expectedVersion: 1 });
 
     expect(secret.status).toBe(400);
     expect(secret.body).toEqual({ error: SECRET_MESSAGE });
     expect(missing.status).toBe(400);
     expect(anonymous.status).toBe(401);
     expect(mockProjectUpdate).not.toHaveBeenCalled();
-    expect(mockFileUpdate).not.toHaveBeenCalled();
+    expect(mockFileUpdateMany).not.toHaveBeenCalled();
   });
 
   it('dismiss marks the suggestion and does not write the file', async () => {
@@ -276,6 +299,6 @@ describe('file edit suggestions', () => {
     expect(response.body.message).toBe('Suggestion dismissed.');
     expect(mockProjectUpdate.mock.calls[0][0].data.files).toBeUndefined();
     expect(mockProjectUpdate.mock.calls[0][0].data.chat[0].suggestion.status).toBe('dismissed');
-    expect(mockFileUpdate).not.toHaveBeenCalled();
+    expect(mockFileUpdateMany).not.toHaveBeenCalled();
   });
 });

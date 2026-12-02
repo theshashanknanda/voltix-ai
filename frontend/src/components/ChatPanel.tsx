@@ -13,9 +13,10 @@ export function rememberOpenProject(id: string | null) {
   } catch { /* storage unavailable */ }
 }
 
-type SourceFile = { path: string; content: string; language: string };
+type SourceFile = { path: string; content: string; language: string; version?: number };
 type Suggestion = { path: string; content: string; status: 'pending' | 'applied' | 'dismissed' };
 type ChatMessage = { role: 'user' | 'assistant'; content: string; suggestion?: Suggestion };
+export type ConflictFile = { path: string; content: string; version: number; name?: string; language?: string };
 
 function readSuggestion(value: unknown): Suggestion | undefined {
   if (!value || typeof value !== 'object') return undefined;
@@ -37,13 +38,14 @@ function readMessages(value: unknown): ChatMessage[] {
 }
 
 export default function ChatPanel({
-  projectId, files, selectedFile, apiFetch, onFileApplied,
+  projectId, files, selectedFile, apiFetch, onFileApplied, onFileConflict,
 }: {
   projectId: string;
   files: SourceFile[];
   selectedFile: SourceFile | null;
   apiFetch: (input: string, init?: RequestInit) => Promise<Response>;
-  onFileApplied?: (path: string, content: string) => void;
+  onFileApplied?: (path: string, content: string, version: number) => void;
+  onFileConflict?: (file: ConflictFile) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -130,20 +132,27 @@ export default function ChatPanel({
     setApplying(true);
     setError('');
     try {
+      const expectedVersion = files.find(file => file.path === suggestion.path)?.version ?? 1;
       const response = await apiFetch(
         `${API_BASE_URL}/api/projects/${projectId}/files${action === 'dismiss' ? '/dismiss' : ''}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(action === 'apply'
-            ? { path: suggestion.path, content: suggestion.content }
+            ? { path: suggestion.path, content: suggestion.content, expectedVersion }
             : { path: suggestion.path }),
         },
       );
       const data = await response.json();
       if (!alive.current || projectRef.current !== forProject) return;
+      if (response.status === 409 && data.code === 'FILE_CONFLICT' && data.file) {
+        onFileConflict?.(data.file);
+        throw new Error(data.error || 'This file was updated elsewhere.');
+      }
       if (!response.ok) throw new Error(data.error || 'Unable to update the suggestion.');
-      if (action === 'apply') onFileApplied?.(suggestion.path, data.content ?? suggestion.content);
+      if (action === 'apply') {
+        onFileApplied?.(suggestion.path, data.content ?? suggestion.content, data.version ?? expectedVersion + 1);
+      }
       const status = action === 'apply' ? 'applied' : 'dismissed';
       setMessages(current => current.map(message => (
         message.suggestion?.path === suggestion.path && message.suggestion.status === 'pending'

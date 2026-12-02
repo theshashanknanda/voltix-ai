@@ -10,6 +10,14 @@ import { findLocalImports } from '../localImports';
 import SavedProjects from '../components/SavedProjects';
 import type { ProjectRole, ProjectSnapshot } from '../components/SavedProjects';
 import ChatPanel, { rememberOpenProject, OPEN_PROJECT_KEY } from '../components/ChatPanel';
+import type { ConflictFile } from '../components/ChatPanel';
+import {
+  commentsForFile,
+  filterComments,
+  isValidLineRange,
+  lineCount,
+  sortComments,
+} from '../fileComments';
 
 const API_URL = `${API_BASE_URL}/api/explain`;
 const EXPLAIN_FUNCTION_URL = `${API_BASE_URL}/api/explain-function`;
@@ -34,7 +42,31 @@ type ImportedFile = {
   name: string;
   content: string;
   language: string;
+  version?: number;
 };
+
+type FileComment = {
+  id: string;
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  authorId: string;
+  body: string;
+  resolvedAt: string | null;
+  createdAt: string;
+  author: { email: string; name: string | null };
+};
+
+type ProjectActivityItem = {
+  id: string;
+  action: string;
+  filePath: string | null;
+  summary: string;
+  createdAt: string;
+  actor: { email: string; name: string | null };
+};
+
+type RightTab = 'analysis' | 'comments' | 'activity';
 
 // GitHub imports set owner/repo/branch; ZIP imports set name instead.
 type ImportMeta = {
@@ -70,6 +102,257 @@ type Smell = {
 };
 
 type LineRange = { start: number; end: number };
+
+const actorLabel = (actor: { email: string; name: string | null }) => actor.name?.trim() || actor.email;
+const rangeLabel = (start: number, end: number) => (start === end ? `Line ${start}` : `Lines ${start}–${end}`);
+
+function CommentsPanel({
+  projectId,
+  filePath,
+  content,
+  role,
+  userEmail,
+  apiFetch,
+  highlight,
+  onJump,
+}: {
+  projectId: string;
+  filePath: string;
+  content: string;
+  role: ProjectRole;
+  userEmail: string | null | undefined;
+  apiFetch: (input: string, init?: RequestInit) => Promise<Response>;
+  highlight: LineRange | null;
+  onJump: (range: LineRange) => void;
+}) {
+  const [comments, setComments] = useState<FileComment[]>([]);
+  const [showResolved, setShowResolved] = useState(false);
+  const [startLine, setStartLine] = useState('1');
+  const [endLine, setEndLine] = useState('1');
+  const [body, setBody] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const lines = lineCount(content);
+
+  const load = useCallback(async () => {
+    const res = await apiFetch(`${API_BASE_URL}/api/projects/${projectId}/comments?filePath=${encodeURIComponent(filePath)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to load comments.');
+    setComments(Array.isArray(data.comments) ? data.comments : []);
+  }, [apiFetch, projectId, filePath]);
+
+  useEffect(() => {
+    setError('');
+    setBody('');
+    setStartLine('1');
+    setEndLine('1');
+    load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Unable to load comments.'));
+  }, [load]);
+
+  const visible = filterComments(sortComments(commentsForFile(comments, filePath)), showResolved);
+
+  const post = async () => {
+    const start = Number(startLine);
+    const end = Number(endLine);
+    if (!isValidLineRange(start, end, lines)) {
+      setError('Enter a valid 1-based line range for this file.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/projects/${projectId}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filePath, startLine: start, endLine: end, body }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to post comment.');
+      setBody('');
+      await load();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to post comment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setResolved = async (comment: FileComment, resolved: boolean) => {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/projects/${projectId}/comments/${comment.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resolved }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to update comment.');
+      await load();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to update comment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (comment: FileComment) => {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/projects/${projectId}/comments/${comment.id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to delete comment.');
+      await load();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to delete comment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canModerate = (comment: FileComment) =>
+    role === 'OWNER' || role === 'EDITOR' || comment.author.email === userEmail;
+
+  return (
+    <div className="side-panel-section">
+      <form
+        className="comment-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void post();
+        }}
+      >
+        <div className="comment-range-row">
+          <label>
+            Start
+            <input className="input" type="number" min={1} value={startLine} onChange={(e) => setStartLine(e.target.value)} />
+          </label>
+          <label>
+            End
+            <input className="input" type="number" min={1} value={endLine} onChange={(e) => setEndLine(e.target.value)} />
+          </label>
+        </div>
+        <textarea
+          className="input"
+          rows={3}
+          maxLength={2000}
+          placeholder="Discuss these lines…"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+        />
+        <button className="btn btn-primary btn-sm" type="submit" disabled={busy || !body.trim()}>Post</button>
+      </form>
+      <label className="comment-toggle">
+        <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
+        Show resolved
+      </label>
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      {visible.length === 0 ? (
+        <p className="muted">No comments on this file yet.</p>
+      ) : (
+        <ul className="comment-list">
+          {visible.map((comment) => (
+            <li key={comment.id} className={`comment-item${comment.resolvedAt ? ' resolved' : ''}`}>
+              <div className="comment-meta">
+                <strong>{actorLabel(comment.author)}</strong>
+                <span className="muted">{rangeLabel(comment.startLine, comment.endLine)}</span>
+                {comment.resolvedAt && <span className="pill">Resolved</span>}
+              </div>
+              <div className="markdown"><Markdown>{comment.body}</Markdown></div>
+              <div className="comment-actions">
+                <button
+                  className="btn btn-ghost btn-sm"
+                  type="button"
+                  aria-pressed={highlight?.start === comment.startLine && highlight?.end === comment.endLine}
+                  onClick={() => onJump({ start: comment.startLine, end: comment.endLine })}
+                >
+                  Jump to lines
+                </button>
+                {canModerate(comment) && (
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void setResolved(comment, !comment.resolvedAt)}
+                  >
+                    {comment.resolvedAt ? 'Reopen' : 'Resolve'}
+                  </button>
+                )}
+                {canModerate(comment) && (
+                  <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={() => void remove(comment)}>
+                    Delete
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ActivityPanel({
+  projectId,
+  apiFetch,
+  onOpenFile,
+}: {
+  projectId: string;
+  apiFetch: (input: string, init?: RequestInit) => Promise<Response>;
+  onOpenFile: (path: string) => void;
+}) {
+  const [activities, setActivities] = useState<ProjectActivityItem[]>([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setError('');
+    const controller = new AbortController();
+    void apiFetch(`${API_BASE_URL}/api/projects/${projectId}/activity`, { signal: controller.signal })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Unable to load activity.');
+        setActivities(Array.isArray(data.activities) ? data.activities : []);
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Unable to load activity.');
+      });
+    return () => controller.abort();
+  }, [apiFetch, projectId]);
+
+  return (
+    <div className="side-panel-section">
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      {activities.length === 0 && !error ? (
+        <p className="muted">No project activity yet.</p>
+      ) : (
+        <ul className="activity-list">
+          {activities.map((item) => {
+            const clickable = Boolean(item.filePath);
+            const body = (
+              <>
+                <div className="activity-main">
+                  <strong>{actorLabel(item.actor)}</strong>
+                  <span>{item.summary}</span>
+                </div>
+                <span className="muted">{new Date(item.createdAt).toLocaleString()}</span>
+              </>
+            );
+            return (
+              <li key={item.id} className="activity-item">
+                {clickable ? (
+                  <button className="activity-button" type="button" onClick={() => onOpenFile(item.filePath!)}>
+                    {body}
+                  </button>
+                ) : body}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function MaintainabilityPanel({
   status,
@@ -186,6 +469,8 @@ export default function DashboardPage() {
   const [highlight, setHighlight] = useState<LineRange | null>(null);
   const [docStatus, setDocStatus] = useState<Status>('idle');
   const [docError, setDocError] = useState('');
+  const [rightTab, setRightTab] = useState<RightTab>('analysis');
+  const [fileConflict, setFileConflict] = useState<ConflictFile | null>(null);
 
   // A response for a previous file (or an unmounted dashboard) must not appear
   // beside the current file. Opening finding details itself makes no requests.
@@ -324,6 +609,9 @@ export default function DashboardPage() {
     setOpenTabPaths([]);
     setExp('');
     setStatus('idle');
+    setRightTab('analysis');
+    setFileConflict(null);
+    setProjectRole('OWNER');
     clearReview();
   };
 
@@ -587,7 +875,9 @@ export default function DashboardPage() {
     explainRequestId.current += 1;
     setDocStatus('idle');
     setDocError('');
-    setImportedFiles(project.files);
+    setFileConflict(null);
+    setRightTab('analysis');
+    setImportedFiles(project.files.map((file) => ({ ...file, version: file.version ?? 1 })));
     setImportMeta(project.metadata);
     setImportStatus('success');
     setImportWarning(project.metadata.warning ?? '');
@@ -595,13 +885,35 @@ export default function DashboardPage() {
     setProjectRole(project.role ?? 'OWNER');
     rememberOpenProject(project.id);
     if (project.files[0]) {
-      setOpenTabPaths([project.files[0].path]);
-      setSelectedFile(project.files[0]);
+      const first = { ...project.files[0], version: project.files[0].version ?? 1 };
+      setOpenTabPaths([first.path]);
+      setSelectedFile(first);
     }
   };
-  const applySavedFile = (path: string, content: string) => {
-    setImportedFiles(current => current.map(file => file.path === path ? { ...file, content } : file));
-    setSelectedFile(current => current?.path === path ? { ...current, content } : current);
+  const applySavedFile = (path: string, content: string, version: number) => {
+    setFileConflict(null);
+    setImportedFiles(current => current.map(file => file.path === path ? { ...file, content, version } : file));
+    setSelectedFile(current => current?.path === path ? { ...current, content, version } : current);
+  };
+  const reloadConflictFile = () => {
+    if (!fileConflict) return;
+    applySavedFile(fileConflict.path, fileConflict.content, fileConflict.version);
+    const next = {
+      path: fileConflict.path,
+      name: fileConflict.name ?? fileConflict.path.split('/').pop() ?? fileConflict.path,
+      content: fileConflict.content,
+      language: fileConflict.language ?? 'text',
+      version: fileConflict.version,
+    };
+    setOpenTabPaths((prev) => (prev.includes(next.path) ? prev : [...prev, next.path]));
+    setSelectedFile(next);
+    setHighlight(null);
+  };
+  const openActivityFile = (path: string) => {
+    const file = importedFiles.find((entry) => entry.path === path);
+    if (!file) return;
+    handleFileSelect(file);
+    setRightTab('analysis');
   };
   openProjectRef.current = openProject;
 
@@ -892,6 +1204,14 @@ export default function DashboardPage() {
                 />
 
                 <div className="card code-viewer-card">
+                  {fileConflict && (
+                    <div className="error-banner file-conflict-banner" role="alert">
+                      <span>{fileConflict.path} changed elsewhere. Reload before retrying your edit.</span>
+                      <button className="btn btn-primary btn-sm" type="button" onClick={reloadConflictFile}>
+                        Reload latest file
+                      </button>
+                    </div>
+                  )}
                   {openTabs.length > 0 && (
                     <div className="file-tabs" role="tablist">
                       {openTabs.map((tab) => (
@@ -948,74 +1268,125 @@ export default function DashboardPage() {
               </div>
 
               <div className="card output-card code-layout-right">
-                <h2>{status === 'success' ? 'AI Analysis' : 'Analysis'}</h2>
-
-                {!selectedFile && status === 'idle' && reviewStatus === 'idle' && docStatus === 'idle' && (
-                  <div className="analysis-placeholder">
-                    <p>Open a file to run Analyze or Code review.</p>
+                {savedProjectId ? (
+                  <div className="tab-row" role="tablist" aria-label="Project side panel">
+                    {([
+                      ['analysis', status === 'success' ? 'AI Analysis' : 'Analysis'],
+                      ['comments', 'Comments'],
+                      ['activity', 'Activity'],
+                    ] as const).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        className={`tab${rightTab === id ? ' active' : ''}`}
+                        aria-selected={rightTab === id}
+                        onClick={() => setRightTab(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
+                ) : (
+                  <h2>{status === 'success' ? 'AI Analysis' : 'Analysis'}</h2>
                 )}
 
-                {selectedFile && docStatus === 'loading' && (
-                  <div className="loading-state">
-                    <div className="spinner" />
-                    <div>
-                      <p>Writing comments…</p>
-                      <span className="muted">Adding documentation to <strong>{selectedFile.name}</strong>.</span>
-                    </div>
-                  </div>
+                {rightTab === 'analysis' && (
+                  <>
+                    {!selectedFile && status === 'idle' && reviewStatus === 'idle' && docStatus === 'idle' && (
+                      <div className="analysis-placeholder">
+                        <p>Open a file to run Analyze or Code review.</p>
+                      </div>
+                    )}
+
+                    {selectedFile && docStatus === 'loading' && (
+                      <div className="loading-state">
+                        <div className="spinner" />
+                        <div>
+                          <p>Writing comments…</p>
+                          <span className="muted">Adding documentation to <strong>{selectedFile.name}</strong>.</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {docStatus === 'error' && docError && (
+                      <div className="error-banner" role="alert">{docError}</div>
+                    )}
+
+                    {selectedFile && docStatus === 'success' && (
+                      <div className="markdown">
+                        <p>Comments added to <strong>{selectedFile.name}</strong> in the code viewer. Save to keep this version.</p>
+                        {saveActions('```' + selectedFile.language + '\n' + selectedFile.content + '\n```')}
+                      </div>
+                    )}
+
+                    {selectedFile && status === 'loading' && (
+                      <div className="loading-state">
+                        <div className="spinner" />
+                        <div>
+                          <p>Analysis underway…</p>
+                          <span className="muted">Sending <strong>{selectedFile.name}</strong> to the model.</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {status === 'error' && errorMsg && (
+                      <div className="error-banner">{errorMsg}</div>
+                    )}
+
+                    {status === 'success' && (
+                      <div className="markdown">
+                        <Markdown>{explanation}</Markdown>
+                        {saveActions(explanation)}
+                      </div>
+                    )}
+
+                    {selectedFile && status === 'idle' && reviewStatus === 'idle' && docStatus === 'idle' && (
+                      <div className="analysis-placeholder">
+                        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="3" />
+                          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+                        </svg>
+                        <p>Click <strong>"Analyze with AI"</strong> to get a detailed explanation of this file, pick a function to explain just that one, or click <strong>"Document"</strong> to add comments to the code.</p>
+                      </div>
+                    )}
+                    <MaintainabilityPanel
+                      status={reviewStatus}
+                      score={score}
+                      summary={summary}
+                      smells={smells}
+                      error={reviewError}
+                      highlight={highlight}
+                      onSelect={setHighlight}
+                    />
+                  </>
                 )}
 
-                {docStatus === 'error' && docError && (
-                  <div className="error-banner" role="alert">{docError}</div>
+                {rightTab === 'comments' && savedProjectId && selectedFile && (
+                  <CommentsPanel
+                    key={`${savedProjectId}:${selectedFile.path}`}
+                    projectId={savedProjectId}
+                    filePath={selectedFile.path}
+                    content={selectedFile.content}
+                    role={projectRole}
+                    userEmail={email}
+                    apiFetch={apiFetch}
+                    highlight={highlight}
+                    onJump={setHighlight}
+                  />
+                )}
+                {rightTab === 'comments' && savedProjectId && !selectedFile && (
+                  <p className="muted">Open a file to leave line comments.</p>
                 )}
 
-                {selectedFile && docStatus === 'success' && (
-                  <div className="markdown">
-                    <p>Comments added to <strong>{selectedFile.name}</strong> in the code viewer. Save to keep this version.</p>
-                    {saveActions('```' + selectedFile.language + '\n' + selectedFile.content + '\n```')}
-                  </div>
+                {rightTab === 'activity' && savedProjectId && (
+                  <ActivityPanel
+                    key={savedProjectId}
+                    projectId={savedProjectId}
+                    apiFetch={apiFetch}
+                    onOpenFile={openActivityFile}
+                  />
                 )}
-
-                {selectedFile && status === 'loading' && (
-                  <div className="loading-state">
-                    <div className="spinner" />
-                    <div>
-                      <p>Analysis underway…</p>
-                      <span className="muted">Sending <strong>{selectedFile.name}</strong> to the model.</span>
-                    </div>
-                  </div>
-                )}
-
-                {status === 'error' && errorMsg && (
-                  <div className="error-banner">{errorMsg}</div>
-                )}
-
-                {status === 'success' && (
-                  <div className="markdown">
-                    <Markdown>{explanation}</Markdown>
-                    {saveActions(explanation)}
-                  </div>
-                )}
-
-                {selectedFile && status === 'idle' && reviewStatus === 'idle' && docStatus === 'idle' && (
-                  <div className="analysis-placeholder">
-                    <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="3" />
-                      <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
-                    </svg>
-                    <p>Click <strong>"Analyze with AI"</strong> to get a detailed explanation of this file, pick a function to explain just that one, or click <strong>"Document"</strong> to add comments to the code.</p>
-                  </div>
-                )}
-                <MaintainabilityPanel
-                  status={reviewStatus}
-                  score={score}
-                  summary={summary}
-                  smells={smells}
-                  error={reviewError}
-                  highlight={highlight}
-                  onSelect={setHighlight}
-                />
               </div>
               {showChat && savedProjectId && (
                 <ChatPanel
@@ -1025,6 +1396,7 @@ export default function DashboardPage() {
                   selectedFile={selectedFile}
                   apiFetch={apiFetch}
                   onFileApplied={applySavedFile}
+                  onFileConflict={setFileConflict}
                 />
               )}
             </section>

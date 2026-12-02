@@ -1469,6 +1469,96 @@ body.file-tree-resizing .file-tree-resize-handle {
 	scrollbar-color: var(--border) transparent;
 }
 
+.file-conflict-banner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 0 0 12px;
+}
+
+.side-panel-section {
+	display: grid;
+	gap: 12px;
+}
+
+.comment-form {
+	display: grid;
+	gap: 8px;
+}
+
+.comment-range-row {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+
+.comment-range-row label {
+	display: grid;
+	gap: 4px;
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+
+.comment-toggle {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 0.85rem;
+	color: var(--muted);
+}
+
+.comment-list,
+.activity-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: grid;
+	gap: 10px;
+}
+
+.comment-item,
+.activity-item {
+	padding: 10px 12px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--surface-2);
+}
+
+.comment-item.resolved {
+	opacity: 0.75;
+}
+
+.comment-meta,
+.comment-actions,
+.activity-main {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.comment-actions {
+	margin-top: 8px;
+}
+
+.activity-button {
+	display: grid;
+	gap: 4px;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.activity-item:not(:has(.activity-button)) {
+	display: grid;
+	gap: 4px;
+}
+
 .analysis-placeholder {
 	display: flex;
 	flex-direction: column;
