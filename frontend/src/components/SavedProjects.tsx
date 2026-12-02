@@ -11,7 +11,7 @@ const shareUrl = (token: string) => `${window.location.origin}/shared/project/${
 const roleLabel = (role: ProjectRole) => role === 'EDITOR' ? 'Editor' : role === 'VIEWER' ? 'Viewer' : 'Owner';
 export type ProjectSnapshot = {
   id: string;
-  files: { path: string; name: string; content: string; language: string }[];
+  files: { path: string; name: string; content: string; language: string; version?: number }[];
   metadata: { owner?: string; repo?: string; branch?: string; name?: string; totalFiles: number; returnedFiles: number; truncated: boolean; warning?: string };
   chat?: unknown;
   role?: ProjectRole;
