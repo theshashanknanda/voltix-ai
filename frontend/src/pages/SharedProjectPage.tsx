@@ -172,8 +172,10 @@ export default function SharedProjectPage() {
                           key={tab.path}
                           className={`file-tab ${selectedFile?.path === tab.path ? 'active' : ''}`}
                           role="tab"
+                          tabIndex={0}
                           aria-selected={selectedFile?.path === tab.path}
                           onClick={() => handleFileSelect(tab)}
+                          onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) handleFileSelect(tab); }}
                         >
                           <span className="file-tab-path" title={tab.path}>{tab.path}</span>
                           <button

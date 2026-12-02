@@ -90,7 +90,7 @@ const CodeViewer = memo(function CodeViewer({
             {onExplainContext && (
               <button
                 id="explain-context-btn"
-                className="btn btn-analyze"
+                className="btn btn-ghost btn-sm"
                 type="button"
                 disabled={isEmpty || busy}
                 onClick={onExplainContext}
@@ -101,7 +101,7 @@ const CodeViewer = memo(function CodeViewer({
             {onDocument && (
               <button
                 id="document-btn"
-                className="btn btn-analyze"
+                className="btn btn-ghost btn-sm"
                 type="button"
                 disabled={isEmpty || busy}
                 onClick={onDocument}
@@ -119,7 +119,7 @@ const CodeViewer = memo(function CodeViewer({
             {onReview && (
               <button
                 id="maintainability-btn"
-                className="btn btn-analyze"
+                className="btn btn-ghost btn-sm"
                 type="button"
                 disabled={isEmpty || reviewing || busy}
                 onClick={onReview}
@@ -137,7 +137,7 @@ const CodeViewer = memo(function CodeViewer({
             {onAnalyze && (
               <button
                 id="analyze-ai-btn"
-                className="btn btn-analyze"
+                className="btn btn-primary btn-sm"
                 type="button"
                 disabled={isEmpty || analyzing || busy}
                 onClick={onAnalyze}
@@ -184,7 +184,7 @@ const CodeViewer = memo(function CodeViewer({
           </datalist>
           <button
             id="explain-function-btn"
-            className="btn btn-analyze"
+            className="btn btn-ghost btn-sm"
             type="submit"
             disabled={!functionName.trim() || busy}
           >
