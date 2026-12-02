@@ -51,7 +51,8 @@ model Project {
   // Import stats, including truncated/skipped counts and the warning shown after import.
   metadata  Json
   chat      Json     @default("[]")
-  createdAt DateTime @default(now())
+  shareToken String?  @unique
+  createdAt  DateTime @default(now())
 
   @@index([userId, createdAt])
   @@map("projects")
@@ -81,6 +82,7 @@ model Analysis {
   id            String   @id @default(uuid())
   repositoryUrl String
   explanation   String // AI-generated markdown text
+  shareToken    String?  @unique
   createdAt     DateTime @default(now())
 
   userId String?

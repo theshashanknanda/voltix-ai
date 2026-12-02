@@ -4,13 +4,15 @@ import Markdown from '../components/Markdown';
 import { useAuth } from '../auth/authContext';
 import { API_BASE_URL } from '../config';
 import CodeViewer from '../components/CodeViewer';
+import { savedSource } from '../markdown';
 
 type Analysis = {
   id: string;
   repositoryUrl: string;
   explanation: string;
   createdAt: string;
-  projectId: string | null;
+  projectId?: string | null;
+  shareToken?: string | null;
 };
 
 type FileEntry = { path: string };
@@ -21,10 +23,6 @@ type TreeNode = {
   type: 'file' | 'folder';
   children?: TreeNode[];
 };
-
-// ponytail: a saved documented file is recognised by its explanation being one whole
-// code fence (see Document in DashboardPage). Add a `kind` column if that ever becomes ambiguous.
-const savedSource = (explanation: string) => explanation.match(/^```([\w+-]*)\n([\s\S]*)\n```$/);
 
 const buildTree = (paths: string[]): TreeNode[] => {
   const root: TreeNode = { name: '', path: '', type: 'folder', children: [] };
@@ -87,24 +85,31 @@ const TreeView = ({ nodes }: { nodes: TreeNode[] }) => {
 };
 
 export default function RepoAnalysisPage() {
-  const { id } = useParams();
+  const { id, token } = useParams();
   const { logout, email, apiFetch } = useAuth();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filesError, setFilesError] = useState('');
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [shareError, setShareError] = useState('');
+  const home = token ? '/' : '/dashboard';
 
   useEffect(() => {
     const fetchAnalysis = async () => {
-      if (!id) return;
+      if (!id && !token) return;
       setLoading(true);
       setError('');
       try {
-        const res = await apiFetch(`${API_BASE_URL}/api/analyses/${id}`);
+        const res = token
+          ? await fetch(`${API_BASE_URL}/api/shared/analyses/${encodeURIComponent(token)}`)
+          : await apiFetch(`${API_BASE_URL}/api/analyses/${id}`);
+        if (token && res.status === 404) throw new Error('This shared analysis is unavailable.');
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load analysis');
         setAnalysis(data.analysis as Analysis);
+        setShareToken(data.analysis.shareToken ?? null);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Failed to load analysis');
       } finally {
@@ -113,7 +118,20 @@ export default function RepoAnalysisPage() {
     };
 
     fetchAnalysis();
-  }, [id, apiFetch]);
+  }, [id, token, apiFetch]);
+
+  const updateShare = async (method: 'POST' | 'DELETE') => {
+    if (!analysis) return;
+    setShareError('');
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/analyses/${analysis.id}/share`, { method });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to update share link.');
+      setShareToken(data.shareToken ?? null);
+    } catch (err: unknown) {
+      setShareError(err instanceof Error ? err.message : 'Unable to update share link.');
+    }
+  };
 
   useEffect(() => {
     const fetchFiles = async () => {
@@ -141,7 +159,7 @@ export default function RepoAnalysisPage() {
         <header className="nav">
           <div className="logo">
             <span className="logo-badge" />
-            <Link to="/dashboard">Voltix AI</Link>
+            <Link to={home}>Voltix AI</Link>
           </div>
         </header>
         <main className="container">
@@ -157,12 +175,12 @@ export default function RepoAnalysisPage() {
         <header className="nav">
           <div className="logo">
             <span className="logo-badge" />
-            <Link to="/dashboard">Voltix AI</Link>
+            <Link to={home}>Voltix AI</Link>
           </div>
         </header>
         <main className="container">
           <p className="error-banner">{error}</p>
-          <Link className="btn btn-ghost" to="/dashboard">Back to dashboard</Link>
+          {!token && <Link className="btn btn-ghost" to="/dashboard">Back to dashboard</Link>}
         </main>
       </div>
     );
@@ -173,24 +191,27 @@ export default function RepoAnalysisPage() {
   }
 
   const source = savedSource(analysis.explanation);
+  const shareUrl = `${window.location.origin}/shared/analysis/${shareToken}`;
 
   return (
     <div className="page dashboard-page">
       <header className="nav">
         <div className="logo">
           <span className="logo-badge" />
-          <Link to="/dashboard">Voltix AI</Link>
+          <Link to={home}>Voltix AI</Link>
         </div>
-        <div className="nav-actions">
-          <Link className="btn btn-ghost" to="/">Landing</Link>
-          <Link className="btn btn-ghost" to="/dashboard">Dashboard</Link>
-          <span className="pill">Signed in as {email || 'user'}</span>
-          <button className="btn btn-ghost" type="button" onClick={logout}>Logout</button>
-        </div>
+        {!token && (
+          <div className="nav-actions">
+            <Link className="btn btn-ghost" to="/">Landing</Link>
+            <Link className="btn btn-ghost" to="/dashboard">Dashboard</Link>
+            <span className="pill">Signed in as {email || 'user'}</span>
+            <button className="btn btn-ghost" type="button" onClick={logout}>Logout</button>
+          </div>
+        )}
       </header>
 
       <main className="container">
-        <div className="breadcrumb">Dashboard <span>&gt;</span> Repository Analysis</div>
+        <div className="breadcrumb">{token ? 'Shared' : 'Dashboard'} <span>&gt;</span> Repository Analysis</div>
 
         <section className="workspace-grid">
           <div className="card">
@@ -199,17 +220,40 @@ export default function RepoAnalysisPage() {
             <div className="status-list">
               <p className="muted">Created {new Date(analysis.createdAt).toLocaleString()}</p>
             </div>
-            <h3 className="section-title">File Tree</h3>
-            {filesError && <div className="error-banner">{filesError}</div>}
-            {!filesError && !analysis.projectId && (
-              <p className="muted">No saved project files for this analysis.</p>
-            )}
-            {!filesError && analysis.projectId && (
+            {!token && (
               <>
-                <div className="file-tree">
-                  <TreeView nodes={tree} />
-                </div>
-                <Link className="btn btn-ghost" to={`/dashboard?project=${analysis.projectId}`}>Open project</Link>
+                <h3 className="section-title">Share</h3>
+                {shareToken ? (
+                  <>
+                    <p className="muted">{shareUrl}</p>
+                    <div className="analysis-actions">
+                      <button
+                        className="btn btn-ghost"
+                        type="button"
+                        onClick={() => navigator.clipboard.writeText(shareUrl).catch(() => setShareError('Unable to copy link.'))}
+                      >
+                        Copy link
+                      </button>
+                      <button className="btn btn-ghost" type="button" onClick={() => void updateShare('DELETE')}>Revoke share link</button>
+                    </div>
+                  </>
+                ) : (
+                  <button className="btn btn-ghost" type="button" onClick={() => void updateShare('POST')}>Share</button>
+                )}
+                {shareError && <div className="error-banner">{shareError}</div>}
+                <h3 className="section-title">File Tree</h3>
+                {filesError && <div className="error-banner">{filesError}</div>}
+                {!filesError && !analysis.projectId && (
+                  <p className="muted">No saved project files for this analysis.</p>
+                )}
+                {!filesError && analysis.projectId && (
+                  <>
+                    <div className="file-tree">
+                      <TreeView nodes={tree} />
+                    </div>
+                    <Link className="btn btn-ghost" to={`/dashboard?project=${analysis.projectId}`}>Open project</Link>
+                  </>
+                )}
               </>
             )}
           </div>

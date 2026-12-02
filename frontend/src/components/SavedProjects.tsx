@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/authContext';
 import { API_BASE_URL } from '../config';
 
-type ProjectSummary = { id: string; label: string; source: string; createdAt: string };
+type ProjectSummary = { id: string; label: string; source: string; createdAt: string; shareToken?: string | null };
+const shareUrl = (token: string) => `${window.location.origin}/shared/project/${token}`;
 export type ProjectSnapshot = {
   id: string;
   files: { path: string; name: string; content: string; language: string }[];
@@ -28,12 +29,15 @@ export default function SavedProjects({ revision, onOpen }: { revision: number; 
     });
     return () => controller.abort();
   }, [load, revision]);
-  const act = async (project: ProjectSummary, action: 'open' | 'delete') => {
+  const act = async (project: ProjectSummary, action: 'open' | 'delete' | 'share' | 'revoke') => {
     if (action === 'delete' && !window.confirm(`Remove saved project "${project.label}"? This frees a project slot.`)) return;
     setBusy(project.id);
     setError('');
     try {
-      const response = await apiFetch(`${API_BASE_URL}/api/projects/${project.id}`, { method: action === 'delete' ? 'DELETE' : 'GET' });
+      const sharing = action === 'share' || action === 'revoke';
+      const response = await apiFetch(`${API_BASE_URL}/api/projects/${project.id}${sharing ? '/share' : ''}`, {
+        method: action === 'open' ? 'GET' : action === 'share' ? 'POST' : 'DELETE',
+      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to access project.');
       if (action === 'open') onOpen(data.project);
@@ -46,9 +50,14 @@ export default function SavedProjects({ revision, onOpen }: { revision: number; 
     {error && <div className="error-banner" role="alert">{error}</div>}
     {projects.length === 0 && !error && <p className="muted">No saved projects yet.</p>}
     <div className="status-list">{projects.map(project => <div className="status-row" key={project.id}>
-      <div className="status-main"><div>{project.label}</div><span className="muted">{new Date(project.createdAt).toLocaleString()}</span></div>
+      <div className="status-main"><div>{project.label}</div><span className="muted">{new Date(project.createdAt).toLocaleString()}</span>
+        {project.shareToken && <span className="muted">{shareUrl(project.shareToken)}</span>}</div>
       <div className="status-actions">
         <button className="btn btn-ghost" disabled={busy !== null} onClick={() => void act(project, 'open')}>Open</button>
+        {project.shareToken ? <>
+          <button className="btn btn-ghost" onClick={() => navigator.clipboard.writeText(shareUrl(project.shareToken ?? '')).catch(() => setError('Unable to copy link.'))}>Copy link</button>
+          <button className="btn btn-ghost" disabled={busy !== null} onClick={() => void act(project, 'revoke')}>Revoke</button>
+        </> : <button className="btn btn-ghost" disabled={busy !== null} onClick={() => void act(project, 'share')}>Share</button>}
         <button className="btn btn-ghost" disabled={busy !== null} onClick={() => void act(project, 'delete')}>{busy === project.id ? 'Working...' : 'Remove'}</button>
       </div>
     </div>)}</div>

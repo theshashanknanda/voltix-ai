@@ -1,7 +1,9 @@
+import { randomBytes } from 'crypto';
 import { Router, Response } from 'express';
 import { prisma } from '../database/prismaClient';
 import requireAuth, { AuthenticatedRequest } from '../middleware/requireAuth';
 import { projectFiles } from './projects';
+import { containsSecret, SHARE_SECRET_MESSAGE } from '../secrets';
 
 const router = Router();
 
@@ -134,6 +136,93 @@ router.get('/analyses/:id/files', requireAuth, async (req: AuthenticatedRequest,
     console.error('[DB Error] GET /analyses/:id/files', err);
     const message = err instanceof Error ? err.message : 'Database error';
     res.status(500).json({ error: `Failed to fetch analysis files: ${message}` });
+  }
+});
+
+/**
+ * POST /api/analyses/:id/share
+ * Creates (or returns the existing) public read-only link token for an owned analysis.
+ */
+router.post('/analyses/:id/share', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+  try {
+    const analysis = await prisma.analysis.findFirst({
+      where: { id: id as string, userId: req.user!.id },
+      select: { id: true, explanation: true, shareToken: true },
+    });
+
+    if (!analysis) {
+      res.status(404).json({ error: 'Analysis not found or unauthorized.' });
+      return;
+    }
+    if (analysis.shareToken) {
+      res.json({ shareToken: analysis.shareToken });
+      return;
+    }
+    if (containsSecret(analysis.explanation)) {
+      res.status(400).json({ error: SHARE_SECRET_MESSAGE });
+      return;
+    }
+
+    const updated = await prisma.analysis.update({
+      where: { id: analysis.id },
+      data: { shareToken: randomBytes(24).toString('base64url') },
+      select: { shareToken: true },
+    });
+    res.json({ shareToken: updated.shareToken });
+  } catch (err: unknown) {
+    console.error('[DB Error] POST /analyses/:id/share', err);
+    const message = err instanceof Error ? err.message : 'Database error';
+    res.status(500).json({ error: `Failed to share analysis: ${message}` });
+  }
+});
+
+/**
+ * DELETE /api/analyses/:id/share
+ * Revokes the public link for an owned analysis.
+ */
+router.delete('/analyses/:id/share', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+  try {
+    const result = await prisma.analysis.updateMany({
+      where: { id: id as string, userId: req.user!.id },
+      data: { shareToken: null },
+    });
+
+    if (result.count === 0) {
+      res.status(404).json({ error: 'Analysis not found or unauthorized.' });
+      return;
+    }
+
+    res.json({ ok: true });
+  } catch (err: unknown) {
+    console.error('[DB Error] DELETE /analyses/:id/share', err);
+    const message = err instanceof Error ? err.message : 'Database error';
+    res.status(500).json({ error: `Failed to revoke share link: ${message}` });
+  }
+});
+
+/**
+ * GET /api/shared/analyses/:token
+ * Public, read-only view of a shared analysis. Never exposes owner or project ids.
+ */
+router.get('/shared/analyses/:token', async (req, res: Response): Promise<void> => {
+  try {
+    const analysis = await prisma.analysis.findUnique({
+      where: { shareToken: String(req.params.token) },
+      select: { repositoryUrl: true, explanation: true, createdAt: true },
+    });
+
+    if (!analysis) {
+      res.status(404).json({ error: 'This shared analysis is unavailable.' });
+      return;
+    }
+
+    res.json({ analysis });
+  } catch (err: unknown) {
+    console.error('[DB Error] GET /shared/analyses/:token', err);
+    const message = err instanceof Error ? err.message : 'Database error';
+    res.status(500).json({ error: `Failed to fetch shared analysis: ${message}` });
   }
 });
 
