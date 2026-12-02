@@ -1,23 +1,10 @@
 import { Link } from 'react-router-dom';
-import { useAuth } from '../auth/authContext';
+import Nav from '../components/Nav';
 
 export default function LandingPage() {
-  const { isAuthenticated } = useAuth();
-
   return (
     <div className="page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <span>Voltix AI</span>
-        </div>
-        <div className="nav-actions">
-          <Link className="btn btn-ghost" to="/auth">Auth</Link>
-          <Link className="btn btn-primary" to="/dashboard">
-            {isAuthenticated ? 'Dashboard' : 'Try Dashboard'}
-          </Link>
-        </div>
-      </header>
+      <Nav />
 
       <main className="container">
         <section className="hero">

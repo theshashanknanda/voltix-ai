@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth, type Connection } from '../auth/authContext';
+import Nav from '../components/Nav';
 
 export default function AuthPage() {
   const { login, error } = useAuth();
@@ -22,16 +23,7 @@ export default function AuthPage() {
 
   return (
     <div className="page auth-page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <Link to="/">Voltix AI</Link>
-        </div>
-        <div className="nav-actions">
-          <Link className="btn btn-ghost" to="/">Landing</Link>
-          <span className="eyebrow">Sign in</span>
-        </div>
-      </header>
+      <Nav />
 
       <main className="container auth-layout">
         <section className="card auth-left">

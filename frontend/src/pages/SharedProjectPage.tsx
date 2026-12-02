@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../config';
 import CodeViewer from '../components/CodeViewer';
 import FileTree from '../components/FileTree';
 import Markdown from '../components/Markdown';
+import Nav from '../components/Nav';
 import { savedSource } from '../markdown';
 
 type SharedFile = { path: string; name: string; content: string; language: string };
@@ -107,15 +108,9 @@ export default function SharedProjectPage() {
 
   return (
     <div className="page dashboard-page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <Link to="/">Voltix AI</Link>
-        </div>
-      </header>
+      <Nav />
 
       <main className="container">
-        <div className="breadcrumb">Shared <span>&gt;</span> Project</div>
         {error && <p className="error-banner">{error}</p>}
         {!error && !project && <p className="muted">Loading project...</p>}
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/authContext';
 import { API_BASE_URL } from '../config';
+import Nav from '../components/Nav';
 
 type Limits = { chatMessages: number; savedProjects: number };
 type Billing = {
@@ -11,7 +12,7 @@ type Billing = {
 };
 
 export default function BillingPage() {
-  const { apiFetch, logout } = useAuth();
+  const { apiFetch } = useAuth();
   const [params] = useSearchParams();
   const checkout = params.get('checkout');
   const [billing, setBilling] = useState<Billing | null>(null);
@@ -59,10 +60,7 @@ export default function BillingPage() {
     }
   };
   return <div className="page">
-    <header className="nav">
-      <div className="logo"><span className="logo-badge" /><Link to="/dashboard">Voltix AI</Link></div>
-      <div className="nav-actions"><Link className="btn btn-ghost" to="/dashboard">Dashboard</Link><button className="btn btn-ghost" onClick={logout}>Logout</button></div>
-    </header>
+    <Nav />
     <main className="container billing-page">
       <h1>Plans and billing</h1><p className="muted">Choose the plan that fits your project work.</p>
       {checkout === 'canceled' && <p role="status">Checkout canceled. Your plan has not changed.</p>}

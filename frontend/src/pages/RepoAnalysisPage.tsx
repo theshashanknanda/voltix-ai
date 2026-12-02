@@ -4,6 +4,7 @@ import Markdown from '../components/Markdown';
 import { useAuth } from '../auth/authContext';
 import { API_BASE_URL } from '../config';
 import CodeViewer from '../components/CodeViewer';
+import Nav from '../components/Nav';
 import { savedSource } from '../markdown';
 
 type Analysis = {
@@ -86,7 +87,7 @@ const TreeView = ({ nodes }: { nodes: TreeNode[] }) => {
 
 export default function RepoAnalysisPage() {
   const { id, token } = useParams();
-  const { logout, email, apiFetch } = useAuth();
+  const { apiFetch } = useAuth();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,7 +95,6 @@ export default function RepoAnalysisPage() {
   const [filesError, setFilesError] = useState('');
   const [shareToken, setShareToken] = useState<string | null>(null);
   const [shareError, setShareError] = useState('');
-  const home = token ? '/' : '/dashboard';
 
   useEffect(() => {
     const fetchAnalysis = async () => {
@@ -156,12 +156,7 @@ export default function RepoAnalysisPage() {
   if (loading) {
     return (
       <div className="page">
-        <header className="nav">
-          <div className="logo">
-            <span className="logo-badge" />
-            <Link to={home}>Voltix AI</Link>
-          </div>
-        </header>
+        <Nav />
         <main className="container">
           <p className="muted">Loading analysis...</p>
         </main>
@@ -172,12 +167,7 @@ export default function RepoAnalysisPage() {
   if (error) {
     return (
       <div className="page">
-        <header className="nav">
-          <div className="logo">
-            <span className="logo-badge" />
-            <Link to={home}>Voltix AI</Link>
-          </div>
-        </header>
+        <Nav />
         <main className="container">
           <p className="error-banner">{error}</p>
           {!token && <Link className="btn btn-ghost" to="/dashboard">Back to dashboard</Link>}
@@ -195,24 +185,9 @@ export default function RepoAnalysisPage() {
 
   return (
     <div className="page dashboard-page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <Link to={home}>Voltix AI</Link>
-        </div>
-        {!token && (
-          <div className="nav-actions">
-            <Link className="btn btn-ghost" to="/">Landing</Link>
-            <Link className="btn btn-ghost" to="/dashboard">Dashboard</Link>
-            <span className="pill">Signed in as {email || 'user'}</span>
-            <button className="btn btn-ghost" type="button" onClick={logout}>Logout</button>
-          </div>
-        )}
-      </header>
+      <Nav />
 
       <main className="container">
-        <div className="breadcrumb">{token ? 'Shared' : 'Dashboard'} <span>&gt;</span> Repository Analysis</div>
-
         <section className="workspace-grid">
           <div className="card">
             <h2>Repository</h2>

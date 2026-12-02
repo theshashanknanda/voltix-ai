@@ -9,6 +9,7 @@ import FileTree from '../components/FileTree';
 import { findLocalImports } from '../localImports';
 import SavedProjects from '../components/SavedProjects';
 import type { ProjectRole, ProjectSnapshot } from '../components/SavedProjects';
+import Nav from '../components/Nav';
 import ChatPanel, { rememberOpenProject, OPEN_PROJECT_KEY } from '../components/ChatPanel';
 import type { ConflictFile } from '../components/ChatPanel';
 import {
@@ -428,7 +429,7 @@ function MaintainabilityPanel({
 }
 
 export default function DashboardPage() {
-  const { email, logout, apiFetch } = useAuth();
+  const { email, apiFetch } = useAuth();
   const [projectRevision, setProjectRevision] = useState(0);
   const [importQuotaExceeded, setImportQuotaExceeded] = useState(false);
   const [explanation, setExp] = useState('');
@@ -993,24 +994,9 @@ export default function DashboardPage() {
 
   return (
     <div className="page dashboard-page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <Link to="/dashboard">Voltix AI</Link>
-        </div>
-        <div className="nav-actions">
-          <Link className="btn btn-ghost" to="/">Landing</Link>
-          <Link className="btn btn-ghost" to="/auth">Auth</Link>
-          <Link className="btn btn-ghost" to="/billing">Billing</Link>
-          <span className="eyebrow">Upload Workspace</span>
-          <span className="pill">Signed in as {email || 'user'}</span>
-          <button className="btn btn-ghost" type="button" onClick={logout}>Logout</button>
-        </div>
-      </header>
+      <Nav />
 
       <main className="container">
-        <div className="breadcrumb">Landing Page <span>&gt;</span> Upload Workspace</div>
-
         {!showCodeViewerLayout && (
           <section className="workspace-grid simple">
             <div className="card upload-card">
