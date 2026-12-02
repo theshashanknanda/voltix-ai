@@ -39,7 +39,6 @@ h2,
 h3,
 .logo,
 .eyebrow,
-.card-title,
 .divider-text,
 .file-tree-title {
 	font-family: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
@@ -158,8 +157,22 @@ h3,
 .hero {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: 24px;
+	gap: 32px;
 	align-items: center;
+	padding-block: clamp(16px, 5vh, 56px);
+}
+
+.hero-demo {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+}
+
+.hero-demo .code-viewer {
+	min-height: 0;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	overflow: hidden;
 }
 
 .eyebrow {
@@ -171,7 +184,8 @@ h3,
 
 .hero h1 {
 	font-size: clamp(2.4rem, 4vw, 3.6rem);
-	margin: 8px 0;
+	line-height: 1.05;
+	margin: 8px 0 16px;
 }
 
 .lead {
@@ -186,50 +200,11 @@ h3,
 	margin: 24px 0 16px;
 }
 
-.chip-row {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 10px;
-}
-
-.chip {
-	background: rgba(24, 32, 54, 0.8);
-	border: 1px solid var(--border);
-	padding: 6px 12px;
-	border-radius: 999px;
-	font-size: 0.8rem;
-	color: var(--muted);
-}
-
 .card {
 	background: var(--surface);
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
 	padding: 24px;
-}
-
-.card-title {
-	color: var(--muted);
-	font-size: 0.85rem;
-	margin-bottom: 10px;
-	text-transform: uppercase;
-	letter-spacing: 0.18em;
-}
-
-.stat-large {
-	font-size: 2.2rem;
-	font-weight: 600;
-}
-
-.stat-sub {
-	color: var(--muted);
-	font-size: 0.9rem;
-}
-
-.wide-card {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
 }
 
 .section-title {
@@ -242,16 +217,29 @@ h3,
 	gap: 16px;
 }
 
+.feature-grid :is(h3, p) {
+	margin: 0 0 6px;
+}
+
 .auth-layout {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: 24px;
+	align-items: center;
+	padding-top: clamp(16px, 8vh, 96px);
 }
 
 .auth-form {
 	display: flex;
 	flex-direction: column;
 	gap: 14px;
+	width: min(420px, 100%);
+}
+
+.auth-form :is(h1, p) {
+	margin: 0;
+}
+
+progress {
+	width: 100%;
+	accent-color: var(--accent);
 }
 
 .input {
@@ -290,20 +278,6 @@ h3,
 	background: var(--surface-2);
 	color: var(--text);
 	border-color: var(--accent);
-}
-
-.checklist {
-	list-style: none;
-	padding: 0;
-	margin: 18px 0 0;
-	display: grid;
-	gap: 8px;
-}
-
-.checklist li::before {
-	content: '•';
-	color: var(--accent);
-	margin-right: 8px;
 }
 
 .helper-text {

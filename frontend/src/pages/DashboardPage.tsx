@@ -263,7 +263,7 @@ function CommentsPanel({
               <div className="markdown"><Markdown>{comment.body}</Markdown></div>
               <div className="comment-actions">
                 <button
-                  className="btn btn-ghost btn-sm"
+                  className="btn btn-sm"
                   type="button"
                   aria-pressed={highlight?.start === comment.startLine && highlight?.end === comment.endLine}
                   onClick={() => onJump({ start: comment.startLine, end: comment.endLine })}
@@ -272,7 +272,7 @@ function CommentsPanel({
                 </button>
                 {canModerate(comment) && (
                   <button
-                    className="btn btn-ghost btn-sm"
+                    className="btn btn-sm"
                     type="button"
                     disabled={busy}
                     onClick={() => void setResolved(comment, !comment.resolvedAt)}
@@ -281,7 +281,7 @@ function CommentsPanel({
                   </button>
                 )}
                 {canModerate(comment) && (
-                  <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={() => void remove(comment)}>
+                  <button className="btn btn-sm" type="button" disabled={busy} onClick={() => void remove(comment)}>
                     Delete
                   </button>
                 )}
@@ -396,7 +396,7 @@ function MaintainabilityPanel({
                       <span className={`severity severity-${smell.severity}`}>{smell.severity}</span>
                       <p className="finding-title">{smell.title}</p>
                       <button
-                        className="btn btn-ghost btn-sm"
+                        className="btn btn-sm"
                         type="button"
                         aria-pressed={highlight?.start === smell.startLine && highlight?.end === smell.endLine}
                         onClick={() => onSelect({ start: smell.startLine, end: smell.endLine })}
@@ -983,11 +983,11 @@ export default function DashboardPage() {
         >
           {saveState === 'saving' ? 'Saving...' : saveState === 'saved' ? 'Saved' : 'Save analysis'}
         </button>
-        <button className="btn btn-ghost" type="button" onClick={clearAnalysis}>
+        <button className="btn" type="button" onClick={clearAnalysis}>
           Clear
         </button>
         {latestAnalysisId && (
-          <Link className="btn btn-ghost" to={`/dashboard/repo/${latestAnalysisId}`}>
+          <Link className="btn" to={`/dashboard/repo/${latestAnalysisId}`}>
             View saved
           </Link>
         )}
@@ -1103,7 +1103,7 @@ export default function DashboardPage() {
           <>
             <div className="code-layout-header">
               <button
-                className="btn btn-ghost btn-sm"
+                className="btn btn-sm"
                 type="button"
                 onClick={clearImport}
               >
@@ -1377,7 +1377,7 @@ export default function DashboardPage() {
                       View
                     </Link>
                     <button
-                      className="btn btn-ghost btn-sm"
+                      className="btn btn-sm"
                       type="button"
                       onClick={() => deleteAnalysis(analysis.id)}
                       disabled={deletingId === analysis.id}

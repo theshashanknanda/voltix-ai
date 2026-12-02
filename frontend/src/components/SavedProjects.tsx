@@ -64,7 +64,7 @@ function Collaborators({ projectId }: { projectId: string }) {
       <div className="status-main">{member.email}</div>
       <div className="status-actions">
         {roleSelect(member.role, next => void run(`/${member.id}`, json('PATCH', { role: next })), `Role for ${member.email}`)}
-        <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={() => void run(`/${member.id}`, { method: 'DELETE' })}>Remove</button>
+        <button className="btn btn-sm" type="button" disabled={busy} onClick={() => void run(`/${member.id}`, { method: 'DELETE' })}>Remove</button>
       </div>
     </div>)}
     <form className="status-row" onSubmit={async event => {
@@ -130,12 +130,12 @@ export default function SavedProjects({ revision, onOpen }: { revision: number; 
         {project.shareToken && <span className="muted">{shareUrl(project.shareToken)}</span>}</div>
       <div className="status-actions">
         {openButton(project)}
-        <button className="btn btn-ghost btn-sm" aria-expanded={managing === project.id} onClick={() => setManaging(managing === project.id ? null : project.id)}>Collaborators</button>
+        <button className="btn btn-sm" aria-expanded={managing === project.id} onClick={() => setManaging(managing === project.id ? null : project.id)}>Collaborators</button>
         {project.shareToken ? <>
-          <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard.writeText(shareUrl(project.shareToken ?? '')).catch(() => setError('Unable to copy link.'))}>Copy link</button>
-          <button className="btn btn-ghost btn-sm" disabled={busy !== null} onClick={() => void act(project, 'revoke')}>Revoke</button>
-        </> : <button className="btn btn-ghost btn-sm" disabled={busy !== null} onClick={() => void act(project, 'share')}>Share</button>}
-        <button className="btn btn-ghost btn-sm" disabled={busy !== null} onClick={() => void act(project, 'delete')}>{busy === project.id ? 'Working...' : 'Remove'}</button>
+          <button className="btn btn-sm" onClick={() => navigator.clipboard.writeText(shareUrl(project.shareToken ?? '')).catch(() => setError('Unable to copy link.'))}>Copy link</button>
+          <button className="btn btn-sm" disabled={busy !== null} onClick={() => void act(project, 'revoke')}>Revoke</button>
+        </> : <button className="btn btn-sm" disabled={busy !== null} onClick={() => void act(project, 'share')}>Share</button>}
+        <button className="btn btn-sm" disabled={busy !== null} onClick={() => void act(project, 'delete')}>{busy === project.id ? 'Working...' : 'Remove'}</button>
       </div>
     </div>{managing === project.id && <Collaborators projectId={project.id} />}</div>)}</div>
     {shared.length > 0 && <>

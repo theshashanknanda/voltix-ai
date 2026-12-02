@@ -72,8 +72,10 @@ export default function BillingPage() {
         <section className="card billing-usage">
           <h2>Current plan: {billing.plan === 'PRO' ? 'Pro' : 'Free'}</h2>
           <p>{billing.usage.chatMessages} / {billing.limits.chatMessages} chat messages used this month ({billing.month}, UTC).</p>
+          <progress value={billing.usage.chatMessages} max={billing.limits.chatMessages} aria-label="Chat messages used this month" />
           <p>{billing.remaining.chatMessages} messages remaining. Usage resets at the start of each calendar month.</p>
           <p>{billing.usage.savedProjects} / {billing.limits.savedProjects} saved projects.</p>
+          <progress value={billing.usage.savedProjects} max={billing.limits.savedProjects} aria-label="Saved projects used" />
           <p className="muted">Opening files, searching, and browsing your project do not use messages.</p>
         </section>
         <div className="billing-plans">{(['FREE', 'PRO'] as const).map(plan => <section className="card" key={plan}>
@@ -86,9 +88,9 @@ export default function BillingPage() {
             {!billing.checkoutAvailable && <p className="muted">Pro checkout is currently unavailable.</p>}
           </>}
         </section>)}</div>
-        {billing.canManageBilling && <button className="btn btn-ghost" disabled={pending} onClick={() => void openBilling('portal')}>Manage subscription</button>}
+        {billing.canManageBilling && <button className="btn" disabled={pending} onClick={() => void openBilling('portal')}>Manage subscription</button>}
       </>}
-      <button className="btn btn-ghost" disabled={pending || waiting} onClick={() => void load().catch(failure => setError(failure instanceof Error ? failure.message : 'Unable to load billing.'))}>Refresh billing</button>
+      <button className="btn" disabled={pending || waiting} onClick={() => void load().catch(failure => setError(failure instanceof Error ? failure.message : 'Unable to load billing.'))}>Refresh billing</button>
     </main>
   </div>;
 }

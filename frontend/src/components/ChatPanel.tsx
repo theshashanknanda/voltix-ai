@@ -187,7 +187,7 @@ export default function ChatPanel({
                 <pre>{message.suggestion.content}</pre>
                 <div className="chat-suggestion-actions">
                   <button className="btn btn-primary btn-sm" type="button" disabled={applying} onClick={() => void settleSuggestion(message.suggestion!, 'apply')}>Apply</button>
-                  <button className="btn btn-ghost btn-sm" type="button" disabled={applying} onClick={() => void settleSuggestion(message.suggestion!, 'dismiss')}>Dismiss</button>
+                  <button className="btn btn-sm" type="button" disabled={applying} onClick={() => void settleSuggestion(message.suggestion!, 'dismiss')}>Dismiss</button>
                 </div>
               </div>
             )}

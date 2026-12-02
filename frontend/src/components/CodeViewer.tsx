@@ -67,9 +67,13 @@ const CodeViewer = memo(function CodeViewer({
   const isEmpty = !content.trim();
   const isLargeFile = content.length > 30000;
   const bodyRef = useRef<HTMLDivElement>(null);
+  // A highlight present at mount (the landing demo) is not a jump, so it must not scroll the page.
+  const jumpedTo = useRef(highlight);
 
   useEffect(() => {
-    if (highlight && !isStale) bodyRef.current?.querySelector('.code-line-highlight')?.scrollIntoView({ block: 'center' });
+    if (!highlight || isStale || jumpedTo.current === highlight) return;
+    jumpedTo.current = highlight;
+    bodyRef.current?.querySelector('.code-line-highlight')?.scrollIntoView({ block: 'center' });
   }, [highlight, isStale]);
 
   return (
@@ -90,7 +94,7 @@ const CodeViewer = memo(function CodeViewer({
             {onExplainContext && (
               <button
                 id="explain-context-btn"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-sm"
                 type="button"
                 disabled={isEmpty || busy}
                 onClick={onExplainContext}
@@ -101,7 +105,7 @@ const CodeViewer = memo(function CodeViewer({
             {onDocument && (
               <button
                 id="document-btn"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-sm"
                 type="button"
                 disabled={isEmpty || busy}
                 onClick={onDocument}
@@ -119,7 +123,7 @@ const CodeViewer = memo(function CodeViewer({
             {onReview && (
               <button
                 id="maintainability-btn"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-sm"
                 type="button"
                 disabled={isEmpty || reviewing || busy}
                 onClick={onReview}
@@ -184,7 +188,7 @@ const CodeViewer = memo(function CodeViewer({
           </datalist>
           <button
             id="explain-function-btn"
-            className="btn btn-ghost btn-sm"
+            className="btn btn-sm"
             type="submit"
             disabled={!functionName.trim() || busy}
           >

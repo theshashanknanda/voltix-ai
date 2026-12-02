@@ -170,7 +170,7 @@ export default function RepoAnalysisPage() {
         <Nav />
         <main className="container">
           <p className="error-banner">{error}</p>
-          {!token && <Link className="btn btn-ghost" to="/dashboard">Back to dashboard</Link>}
+          {!token && <Link className="btn" to="/dashboard">Back to dashboard</Link>}
         </main>
       </div>
     );
@@ -203,17 +203,17 @@ export default function RepoAnalysisPage() {
                     <p className="muted">{shareUrl}</p>
                     <div className="analysis-actions">
                       <button
-                        className="btn btn-ghost"
+                        className="btn"
                         type="button"
                         onClick={() => navigator.clipboard.writeText(shareUrl).catch(() => setShareError('Unable to copy link.'))}
                       >
                         Copy link
                       </button>
-                      <button className="btn btn-ghost" type="button" onClick={() => void updateShare('DELETE')}>Revoke share link</button>
+                      <button className="btn" type="button" onClick={() => void updateShare('DELETE')}>Revoke share link</button>
                     </div>
                   </>
                 ) : (
-                  <button className="btn btn-ghost" type="button" onClick={() => void updateShare('POST')}>Share</button>
+                  <button className="btn" type="button" onClick={() => void updateShare('POST')}>Share</button>
                 )}
                 {shareError && <div className="error-banner">{shareError}</div>}
                 <h3 className="section-title">File Tree</h3>
@@ -226,7 +226,7 @@ export default function RepoAnalysisPage() {
                     <div className="file-tree">
                       <TreeView nodes={tree} />
                     </div>
-                    <Link className="btn btn-ghost" to={`/dashboard?project=${analysis.projectId}`}>Open project</Link>
+                    <Link className="btn" to={`/dashboard?project=${analysis.projectId}`}>Open project</Link>
                   </>
                 )}
               </>
