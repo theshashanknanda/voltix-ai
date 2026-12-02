@@ -9,6 +9,7 @@ import FileTree from '../components/FileTree';
 import { findLocalImports } from '../localImports';
 import SavedProjects from '../components/SavedProjects';
 import type { ProjectRole, ProjectSnapshot } from '../components/SavedProjects';
+import Nav from '../components/Nav';
 import ChatPanel, { rememberOpenProject, OPEN_PROJECT_KEY } from '../components/ChatPanel';
 import type { ConflictFile } from '../components/ChatPanel';
 import {
@@ -262,7 +263,7 @@ function CommentsPanel({
               <div className="markdown"><Markdown>{comment.body}</Markdown></div>
               <div className="comment-actions">
                 <button
-                  className="btn btn-ghost btn-sm"
+                  className="btn btn-sm"
                   type="button"
                   aria-pressed={highlight?.start === comment.startLine && highlight?.end === comment.endLine}
                   onClick={() => onJump({ start: comment.startLine, end: comment.endLine })}
@@ -271,7 +272,7 @@ function CommentsPanel({
                 </button>
                 {canModerate(comment) && (
                   <button
-                    className="btn btn-ghost btn-sm"
+                    className="btn btn-sm"
                     type="button"
                     disabled={busy}
                     onClick={() => void setResolved(comment, !comment.resolvedAt)}
@@ -280,7 +281,7 @@ function CommentsPanel({
                   </button>
                 )}
                 {canModerate(comment) && (
-                  <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={() => void remove(comment)}>
+                  <button className="btn btn-sm" type="button" disabled={busy} onClick={() => void remove(comment)}>
                     Delete
                   </button>
                 )}
@@ -395,7 +396,7 @@ function MaintainabilityPanel({
                       <span className={`severity severity-${smell.severity}`}>{smell.severity}</span>
                       <p className="finding-title">{smell.title}</p>
                       <button
-                        className="btn btn-ghost btn-sm"
+                        className="btn btn-sm"
                         type="button"
                         aria-pressed={highlight?.start === smell.startLine && highlight?.end === smell.endLine}
                         onClick={() => onSelect({ start: smell.startLine, end: smell.endLine })}
@@ -428,7 +429,7 @@ function MaintainabilityPanel({
 }
 
 export default function DashboardPage() {
-  const { email, logout, apiFetch } = useAuth();
+  const { email, apiFetch } = useAuth();
   const [projectRevision, setProjectRevision] = useState(0);
   const [importQuotaExceeded, setImportQuotaExceeded] = useState(false);
   const [explanation, setExp] = useState('');
@@ -510,6 +511,7 @@ export default function DashboardPage() {
   }, [apiFetch]);
 
   const deleteAnalysis = async (analysisId: string) => {
+    if (!window.confirm('Remove this saved analysis? This cannot be undone.')) return;
     setDeletingId(analysisId);
     setDeleteError('');
     try {
@@ -967,6 +969,9 @@ export default function DashboardPage() {
     .map((path) => (selectedFile?.path === path ? selectedFile : importedFiles.find((f) => f.path === path)))
     .filter((f): f is ImportedFile => !!f);
 
+  // Rendered in both layouts: an import that keeps files swaps the upload card for the workspace.
+  const warningBanner = importWarning && <div className="warning-banner" role="status">{importWarning}</div>;
+
   const saveActions = (text: string) => (
     <>
       <div className="analysis-actions">
@@ -978,11 +983,11 @@ export default function DashboardPage() {
         >
           {saveState === 'saving' ? 'Saving...' : saveState === 'saved' ? 'Saved' : 'Save analysis'}
         </button>
-        <button className="btn btn-ghost" type="button" onClick={clearAnalysis}>
+        <button className="btn" type="button" onClick={clearAnalysis}>
           Clear
         </button>
         {latestAnalysisId && (
-          <Link className="btn btn-ghost" to={`/dashboard/repo/${latestAnalysisId}`}>
+          <Link className="btn" to={`/dashboard/repo/${latestAnalysisId}`}>
             View saved
           </Link>
         )}
@@ -993,26 +998,11 @@ export default function DashboardPage() {
 
   return (
     <div className="page dashboard-page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <Link to="/dashboard">Voltix AI</Link>
-        </div>
-        <div className="nav-actions">
-          <Link className="btn btn-ghost" to="/">Landing</Link>
-          <Link className="btn btn-ghost" to="/auth">Auth</Link>
-          <Link className="btn btn-ghost" to="/billing">Billing</Link>
-          <span className="eyebrow">Upload Workspace</span>
-          <span className="pill">Signed in as {email || 'user'}</span>
-          <button className="btn btn-ghost" type="button" onClick={logout}>Logout</button>
-        </div>
-      </header>
+      <Nav />
 
-      <main className="container">
-        <div className="breadcrumb">Landing Page <span>&gt;</span> Upload Workspace</div>
-
+      <main className={`container${showCodeViewerLayout ? '' : ' workspace-grid simple'}`}>
         {!showCodeViewerLayout && (
-          <section className="workspace-grid simple">
+          <section>
             <div className="card upload-card">
               <h2>Upload a file</h2>
               <p className="muted">Drop a source file ({UPLOAD_EXTENSIONS.join(', ')}) to get an explanation, or a .zip of a project to browse it.</p>
@@ -1023,7 +1013,6 @@ export default function DashboardPage() {
                 onDragLeave={() => setDragging(false)}
                 onDrop={onDrop}
               >
-                <div className="drop-icon" />
                 <p>Drop a source file or .zip here</p>
                 <span>or browse local files</span>
                 <input ref={inputRef} type="file" accept={UPLOAD_ACCEPT} onChange={onFileChange} />
@@ -1054,7 +1043,7 @@ export default function DashboardPage() {
                   </div>
                   <button
                     id="github-import-btn"
-                    className="btn btn-github"
+                    className="btn btn-primary"
                     type="button"
                     disabled={!githubUrl.trim() || importStatus === 'loading'}
                     onClick={importGithub}
@@ -1098,51 +1087,8 @@ export default function DashboardPage() {
                   </div>
                 )}
 
-                {importWarning && (
-                  <div className="warning-banner">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                      <line x1="12" y1="9" x2="12" y2="13" />
-                      <line x1="12" y1="17" x2="12.01" y2="17" />
-                    </svg>
-                    {importWarning}
-                  </div>
-                )}
+                {warningBanner}
 
-                {importStatus === 'success' && importedFiles.length > 0 && (
-                  <div className="github-import-result">
-                    <div className="github-result-header">
-                      <div className="github-result-meta">
-                        {importMeta && <span className="accent">{importLabel(importMeta)}</span>}
-                        {importMeta?.branch && <span className="pill">{importMeta.branch}</span>}
-                        <span className="pill">{importedFiles.length} files</span>
-                      </div>
-                      <button className="btn btn-ghost btn-sm" type="button" onClick={clearImport}>Clear</button>
-                    </div>
-                    <div className="github-file-list">
-                      {importedFiles.map((f) => (
-                        <div
-                          key={f.path}
-                          className="github-file-item clickable"
-                          onClick={() => handleFileSelect(f)}
-                        >
-                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-                            <polyline points="14 2 14 8 20 8" />
-                          </svg>
-                          <span className="github-file-path">{f.path}</span>
-                          <span className="github-file-lang">{f.language}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="github-file-hint">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="9 18 15 12 9 6" />
-                      </svg>
-                      Click a file to open the code viewer
-                    </div>
-                  </div>
-                )}
               </div>
 
               {errorMsg && <div className="error-banner">{errorMsg}</div>}
@@ -1157,7 +1103,7 @@ export default function DashboardPage() {
           <>
             <div className="code-layout-header">
               <button
-                className="btn btn-ghost btn-sm"
+                className="btn btn-sm"
                 type="button"
                 onClick={clearImport}
               >
@@ -1175,6 +1121,7 @@ export default function DashboardPage() {
                 </div>
               )}
             </div>
+            {warningBanner}
 
             <section className={`code-layout${showChat ? ' with-chat' : ''}`}>
               <div
@@ -1219,8 +1166,10 @@ export default function DashboardPage() {
                           key={tab.path}
                           className={`file-tab ${selectedFile?.path === tab.path ? 'active' : ''}`}
                           role="tab"
+                          tabIndex={0}
                           aria-selected={selectedFile?.path === tab.path}
                           onClick={() => handleFileSelect(tab)}
+                          onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) handleFileSelect(tab); }}
                         >
                           <span className="file-tab-path" title={tab.path}>{tab.path}</span>
                           <button
@@ -1428,7 +1377,7 @@ export default function DashboardPage() {
                       View
                     </Link>
                     <button
-                      className="btn btn-ghost"
+                      className="btn btn-sm"
                       type="button"
                       onClick={() => deleteAnalysis(analysis.id)}
                       disabled={deletingId === analysis.id}

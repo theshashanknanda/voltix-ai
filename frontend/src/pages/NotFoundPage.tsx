@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/authContext';
+import Nav from '../components/Nav';
 
 export default function NotFoundPage() {
   const { isAuthenticated } = useAuth();
@@ -8,17 +9,7 @@ export default function NotFoundPage() {
 
   return (
     <div className="page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <Link to={nextPath}>Voltix AI</Link>
-        </div>
-        <div className="nav-actions">
-          <Link className="btn btn-ghost" to="/">Landing</Link>
-          <Link className="btn btn-ghost" to="/auth">Auth</Link>
-          <Link className="btn btn-ghost" to="/dashboard">Dashboard</Link>
-        </div>
-      </header>
+      <Nav />
 
       <main className="container">
         <section className="card">

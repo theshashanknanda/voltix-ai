@@ -64,7 +64,7 @@ function Collaborators({ projectId }: { projectId: string }) {
       <div className="status-main">{member.email}</div>
       <div className="status-actions">
         {roleSelect(member.role, next => void run(`/${member.id}`, json('PATCH', { role: next })), `Role for ${member.email}`)}
-        <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => void run(`/${member.id}`, { method: 'DELETE' })}>Remove</button>
+        <button className="btn btn-sm" type="button" disabled={busy} onClick={() => void run(`/${member.id}`, { method: 'DELETE' })}>Remove</button>
       </div>
     </div>)}
     <form className="status-row" onSubmit={async event => {
@@ -74,7 +74,7 @@ function Collaborators({ projectId }: { projectId: string }) {
       <input className="input" type="email" required placeholder="teammate@example.com" aria-label="Collaborator email" value={email} onChange={event => setEmail(event.target.value)} />
       <div className="status-actions">
         {roleSelect(role, setRole, 'Role for new collaborator')}
-        <button className="btn btn-primary" type="submit" disabled={busy}>Invite</button>
+        <button className="btn btn-primary btn-sm" type="submit" disabled={busy}>Invite</button>
       </div>
     </form>
     {error && <div className="error-banner" role="alert">{error}{upgrade && <Link className="btn btn-primary" to="/billing">View plans</Link>}</div>}
@@ -119,7 +119,7 @@ export default function SavedProjects({ revision, onOpen }: { revision: number; 
   const owned = projects.filter(project => project.role === 'OWNER');
   const shared = projects.filter(project => project.role !== 'OWNER');
   const openButton = (project: ProjectSummary) =>
-    <button className="btn btn-ghost" disabled={busy !== null} onClick={() => void act(project, 'open')}>Open</button>;
+    <button className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void act(project, 'open')}>Open</button>;
   return <section className="card">
     <h2>Saved projects</h2><p className="muted">Repository and ZIP imports are saved to your account. Removing a project frees a slot.</p>
     {error && <div className="error-banner" role="alert">{error}</div>}
@@ -130,12 +130,12 @@ export default function SavedProjects({ revision, onOpen }: { revision: number; 
         {project.shareToken && <span className="muted">{shareUrl(project.shareToken)}</span>}</div>
       <div className="status-actions">
         {openButton(project)}
-        <button className="btn btn-ghost" aria-expanded={managing === project.id} onClick={() => setManaging(managing === project.id ? null : project.id)}>Collaborators</button>
+        <button className="btn btn-sm" aria-expanded={managing === project.id} onClick={() => setManaging(managing === project.id ? null : project.id)}>Collaborators</button>
         {project.shareToken ? <>
-          <button className="btn btn-ghost" onClick={() => navigator.clipboard.writeText(shareUrl(project.shareToken ?? '')).catch(() => setError('Unable to copy link.'))}>Copy link</button>
-          <button className="btn btn-ghost" disabled={busy !== null} onClick={() => void act(project, 'revoke')}>Revoke</button>
-        </> : <button className="btn btn-ghost" disabled={busy !== null} onClick={() => void act(project, 'share')}>Share</button>}
-        <button className="btn btn-ghost" disabled={busy !== null} onClick={() => void act(project, 'delete')}>{busy === project.id ? 'Working...' : 'Remove'}</button>
+          <button className="btn btn-sm" onClick={() => navigator.clipboard.writeText(shareUrl(project.shareToken ?? '')).catch(() => setError('Unable to copy link.'))}>Copy link</button>
+          <button className="btn btn-sm" disabled={busy !== null} onClick={() => void act(project, 'revoke')}>Revoke</button>
+        </> : <button className="btn btn-sm" disabled={busy !== null} onClick={() => void act(project, 'share')}>Share</button>}
+        <button className="btn btn-sm" disabled={busy !== null} onClick={() => void act(project, 'delete')}>{busy === project.id ? 'Working...' : 'Remove'}</button>
       </div>
     </div>{managing === project.id && <Collaborators projectId={project.id} />}</div>)}</div>
     {shared.length > 0 && <>

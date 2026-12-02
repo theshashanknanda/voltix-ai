@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/authContext';
 import { API_BASE_URL } from '../config';
+import Nav from '../components/Nav';
 
 type Limits = { chatMessages: number; savedProjects: number };
 type Billing = {
@@ -11,7 +12,7 @@ type Billing = {
 };
 
 export default function BillingPage() {
-  const { apiFetch, logout } = useAuth();
+  const { apiFetch } = useAuth();
   const [params] = useSearchParams();
   const checkout = params.get('checkout');
   const [billing, setBilling] = useState<Billing | null>(null);
@@ -59,10 +60,7 @@ export default function BillingPage() {
     }
   };
   return <div className="page">
-    <header className="nav">
-      <div className="logo"><span className="logo-badge" /><Link to="/dashboard">Voltix AI</Link></div>
-      <div className="nav-actions"><Link className="btn btn-ghost" to="/dashboard">Dashboard</Link><button className="btn btn-ghost" onClick={logout}>Logout</button></div>
-    </header>
+    <Nav />
     <main className="container billing-page">
       <h1>Plans and billing</h1><p className="muted">Choose the plan that fits your project work.</p>
       {checkout === 'canceled' && <p role="status">Checkout canceled. Your plan has not changed.</p>}
@@ -74,8 +72,10 @@ export default function BillingPage() {
         <section className="card billing-usage">
           <h2>Current plan: {billing.plan === 'PRO' ? 'Pro' : 'Free'}</h2>
           <p>{billing.usage.chatMessages} / {billing.limits.chatMessages} chat messages used this month ({billing.month}, UTC).</p>
+          <progress value={billing.usage.chatMessages} max={billing.limits.chatMessages} aria-label="Chat messages used this month" />
           <p>{billing.remaining.chatMessages} messages remaining. Usage resets at the start of each calendar month.</p>
           <p>{billing.usage.savedProjects} / {billing.limits.savedProjects} saved projects.</p>
+          <progress value={billing.usage.savedProjects} max={billing.limits.savedProjects} aria-label="Saved projects used" />
           <p className="muted">Opening files, searching, and browsing your project do not use messages.</p>
         </section>
         <div className="billing-plans">{(['FREE', 'PRO'] as const).map(plan => <section className="card" key={plan}>
@@ -88,9 +88,9 @@ export default function BillingPage() {
             {!billing.checkoutAvailable && <p className="muted">Pro checkout is currently unavailable.</p>}
           </>}
         </section>)}</div>
-        {billing.canManageBilling && <button className="btn btn-ghost" disabled={pending} onClick={() => void openBilling('portal')}>Manage subscription</button>}
+        {billing.canManageBilling && <button className="btn" disabled={pending} onClick={() => void openBilling('portal')}>Manage subscription</button>}
       </>}
-      <button className="btn btn-ghost" disabled={pending || waiting} onClick={() => void load().catch(failure => setError(failure instanceof Error ? failure.message : 'Unable to load billing.'))}>Refresh billing</button>
+      <button className="btn" disabled={pending || waiting} onClick={() => void load().catch(failure => setError(failure instanceof Error ? failure.message : 'Unable to load billing.'))}>Refresh billing</button>
     </main>
   </div>;
 }

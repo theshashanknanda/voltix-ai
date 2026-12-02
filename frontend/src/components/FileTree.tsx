@@ -107,7 +107,7 @@ const TreeNode = memo(function TreeNode({ item, depth }: TreeNodeProps) {
   const hasChildren = Object.keys(item.children).length > 0;
   const ext = item.type === 'file' ? fileExt(item.name) : '';
 
-  const handleToggle = (e: React.MouseEvent) => {
+  const handleToggle = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     if (item.type === 'folder') {
       // ponytail: forceOpen wins while the active file lives under this folder;
@@ -131,7 +131,9 @@ const TreeNode = memo(function TreeNode({ item, depth }: TreeNodeProps) {
       <div
         className={`tree-item ${item.type}${isSelected ? ' active' : ''}${ext ? ` ext-${ext}` : ''}`}
         style={{ paddingLeft: `${depth * 12 + 10}px` }}
+        tabIndex={0}
         onClick={handleToggle}
+        onKeyDown={(e) => { if (e.key === 'Enter') handleToggle(e); }}
         title={item.path}
       >
         <span className="tree-icon" aria-hidden="true">

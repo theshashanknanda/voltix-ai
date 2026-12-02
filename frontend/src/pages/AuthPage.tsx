@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth, type Connection } from '../auth/authContext';
+import Nav from '../components/Nav';
 
 export default function AuthPage() {
   const { login, error } = useAuth();
@@ -21,45 +22,22 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="page auth-page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <Link to="/">Voltix AI</Link>
-        </div>
-        <div className="nav-actions">
-          <Link className="btn btn-ghost" to="/">Landing</Link>
-          <span className="eyebrow">Sign in</span>
-        </div>
-      </header>
+    <div className="page">
+      <Nav />
 
       <main className="container auth-layout">
-        <section className="card auth-left">
-          <h1>Welcome back to Voltix</h1>
-          <p>
-            Securely access code insights, team workspaces, and historical analysis reports.
-          </p>
-          <div className="preview-image wide" aria-hidden="true" />
-          <ul className="checklist">
-            <li>Project-level role access</li>
-            <li>Encrypted workspace sessions</li>
-            <li>Sign in with Google or GitHub</li>
-          </ul>
-        </section>
-
-        <section className="card auth-right">
-          <div className="auth-form">
-            <button className="btn btn-primary" type="button" disabled={pending} onClick={() => void signIn('google-oauth2')}>
-              Continue with Google
-            </button>
-            <button className="btn btn-ghost" type="button" disabled={pending} onClick={() => void signIn('github')}>
-              Continue with GitHub
-            </button>
-          </div>
-
+        <section className="card auth-form">
+          <h1>Sign in to Voltix</h1>
+          <p className="muted">Your saved projects, analyses and chat history are tied to your account.</p>
+          <button className="btn" type="button" disabled={pending} onClick={() => void signIn('google-oauth2')}>
+            Continue with Google
+          </button>
+          <button className="btn" type="button" disabled={pending} onClick={() => void signIn('github')}>
+            Continue with GitHub
+          </button>
           {(failure || error) && <div className="error-banner" role="alert">{failure || error}</div>}
           {pending && <p role="status">Opening secure sign-in...</p>}
-          <p className="helper-text">Auth powered by Auth0.</p>
+          <p className="helper-text">Sign-in is handled by Auth0.</p>
         </section>
       </main>
     </div>

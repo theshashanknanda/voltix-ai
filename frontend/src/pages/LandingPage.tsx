@@ -1,79 +1,71 @@
 import { Link } from 'react-router-dom';
-import { useAuth } from '../auth/authContext';
+import CodeViewer from '../components/CodeViewer';
+import Nav from '../components/Nav';
+
+const SAMPLE = `export async function loadOrders(userId) {
+  const user = await db.users.find(userId);
+  const orders = [];
+  for (const id of user.orderIds) {
+    orders.push(await db.orders.find(id));
+  }
+  return orders;
+}`;
+const SAMPLE_LINES = { start: 4, end: 6 };
+
+const FEATURES = [
+  ['Explain a file or one function', 'Open a file for a plain-language walkthrough, or name a single function and get just that.'],
+  ['Maintainability score', 'A score out of 100 with findings pinned to line ranges. Each one says why it matters and what to do.'],
+  ['Document', 'Add comments to a file in place, then save the documented version.'],
+  ['Project chat', 'Ask about the project you have open. Apply a suggested edit to the file or dismiss it.'],
+  ['Comments and sharing', 'Comment on line ranges, invite collaborators as viewers or editors, or send a read-only link.'],
+];
 
 export default function LandingPage() {
-  const { isAuthenticated } = useAuth();
-
   return (
     <div className="page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <span>Voltix AI</span>
-        </div>
-        <div className="nav-actions">
-          <Link className="btn btn-ghost" to="/auth">Auth</Link>
-          <Link className="btn btn-primary" to="/dashboard">
-            {isAuthenticated ? 'Dashboard' : 'Try Dashboard'}
-          </Link>
-        </div>
-      </header>
+      <Nav />
 
       <main className="container">
         <section className="hero">
           <div>
-            <p className="eyebrow">Voltix AI · Code Clarity Platform</p>
-            <h1>Turn messy codebases into clear, navigable systems.</h1>
+            <p className="eyebrow">JavaScript · TypeScript · Python · Java · Go</p>
+            <h1>Read unfamiliar code with the explanation beside it.</h1>
             <p className="lead">
-              Voltix explains files, maps dependencies, and highlights maintainability risks so teams can ship with
-              confidence.
+              Import a GitHub repository or a ZIP, open any file, and Voltix explains it, scores its maintainability,
+              and points at the lines worth fixing.
             </p>
             <div className="hero-actions">
-              <Link className="btn btn-primary" to="/auth">Get Started</Link>
-              <button className="btn btn-ghost" type="button">Watch Demo</button>
-            </div>
-            <div className="chip-row">
-              <span className="chip">Architecture maps</span>
-              <span className="chip">AI file explanations</span>
-              <span className="chip">Refactor risk insights</span>
+              <Link className="btn btn-primary" to="/auth">Get started</Link>
             </div>
           </div>
-          <div className="card card-glow">
-            <div className="card-title">Live Analysis</div>
-            <div className="stat-large">1,284 files</div>
-            <div className="stat-sub">3,917 functions · 47 hotspots</div>
-            <div className="preview-image" aria-hidden="true" />
-          </div>
-        </section>
-
-        <section className="card wide-card">
-          <div className="card-title">About Voltix AI</div>
-          <p>
-            We built Voltix for teams inheriting complex software. It accelerates onboarding, improves docs, and gives
-            maintainers clarity across the whole workspace.
-          </p>
-          <div className="chip-row">
-            <span className="chip">Code Explorer</span>
-            <span className="chip">Maintainability Signals</span>
-            <span className="chip">Team Alignment</span>
+          <div className="hero-demo">
+            <CodeViewer filename="orders.js" content={SAMPLE} language="javascript" highlight={SAMPLE_LINES} />
+            <div className="finding">
+              <div className="finding-body">
+                <div className="finding-heading">
+                  <span className="severity severity-medium">medium</span>
+                  <p className="finding-title">Sequential awaits in a loop</p>
+                  <span className="pill">Lines 4-6</span>
+                </div>
+                <p className="finding-category">Example finding · performance</p>
+                <p className="finding-detail">
+                  Each order waits for the one before it. Start the lookups together with Promise.all, or fetch every
+                  id in one query.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
         <section>
-          <h2 className="section-title">What You Get</h2>
+          <h2 className="section-title">What it does</h2>
           <div className="feature-grid">
-            <article className="card">
-              <h3>Code Explorer</h3>
-              <p>Traverse folders, inspect files, and instantly view explanations with dependency context.</p>
-            </article>
-            <article className="card">
-              <h3>Maintainability Signals</h3>
-              <p>Find risky modules, stale docs, and complexity hotspots before changes hit production.</p>
-            </article>
-            <article className="card">
-              <h3>Team Alignment</h3>
-              <p>Share insights, function-level notes, and architecture decisions in one workspace.</p>
-            </article>
+            {FEATURES.map(([title, body]) => (
+              <article className="card" key={title}>
+                <h3>{title}</h3>
+                <p className="muted">{body}</p>
+              </article>
+            ))}
           </div>
         </section>
       </main>

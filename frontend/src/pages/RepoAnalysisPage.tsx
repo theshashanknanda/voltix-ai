@@ -4,6 +4,7 @@ import Markdown from '../components/Markdown';
 import { useAuth } from '../auth/authContext';
 import { API_BASE_URL } from '../config';
 import CodeViewer from '../components/CodeViewer';
+import Nav from '../components/Nav';
 import { savedSource } from '../markdown';
 
 type Analysis = {
@@ -86,7 +87,7 @@ const TreeView = ({ nodes }: { nodes: TreeNode[] }) => {
 
 export default function RepoAnalysisPage() {
   const { id, token } = useParams();
-  const { logout, email, apiFetch } = useAuth();
+  const { apiFetch } = useAuth();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,7 +95,6 @@ export default function RepoAnalysisPage() {
   const [filesError, setFilesError] = useState('');
   const [shareToken, setShareToken] = useState<string | null>(null);
   const [shareError, setShareError] = useState('');
-  const home = token ? '/' : '/dashboard';
 
   useEffect(() => {
     const fetchAnalysis = async () => {
@@ -156,12 +156,7 @@ export default function RepoAnalysisPage() {
   if (loading) {
     return (
       <div className="page">
-        <header className="nav">
-          <div className="logo">
-            <span className="logo-badge" />
-            <Link to={home}>Voltix AI</Link>
-          </div>
-        </header>
+        <Nav />
         <main className="container">
           <p className="muted">Loading analysis...</p>
         </main>
@@ -172,15 +167,10 @@ export default function RepoAnalysisPage() {
   if (error) {
     return (
       <div className="page">
-        <header className="nav">
-          <div className="logo">
-            <span className="logo-badge" />
-            <Link to={home}>Voltix AI</Link>
-          </div>
-        </header>
+        <Nav />
         <main className="container">
           <p className="error-banner">{error}</p>
-          {!token && <Link className="btn btn-ghost" to="/dashboard">Back to dashboard</Link>}
+          {!token && <Link className="btn" to="/dashboard">Back to dashboard</Link>}
         </main>
       </div>
     );
@@ -195,24 +185,9 @@ export default function RepoAnalysisPage() {
 
   return (
     <div className="page dashboard-page">
-      <header className="nav">
-        <div className="logo">
-          <span className="logo-badge" />
-          <Link to={home}>Voltix AI</Link>
-        </div>
-        {!token && (
-          <div className="nav-actions">
-            <Link className="btn btn-ghost" to="/">Landing</Link>
-            <Link className="btn btn-ghost" to="/dashboard">Dashboard</Link>
-            <span className="pill">Signed in as {email || 'user'}</span>
-            <button className="btn btn-ghost" type="button" onClick={logout}>Logout</button>
-          </div>
-        )}
-      </header>
+      <Nav />
 
       <main className="container">
-        <div className="breadcrumb">{token ? 'Shared' : 'Dashboard'} <span>&gt;</span> Repository Analysis</div>
-
         <section className="workspace-grid">
           <div className="card">
             <h2>Repository</h2>
@@ -228,17 +203,17 @@ export default function RepoAnalysisPage() {
                     <p className="muted">{shareUrl}</p>
                     <div className="analysis-actions">
                       <button
-                        className="btn btn-ghost"
+                        className="btn"
                         type="button"
                         onClick={() => navigator.clipboard.writeText(shareUrl).catch(() => setShareError('Unable to copy link.'))}
                       >
                         Copy link
                       </button>
-                      <button className="btn btn-ghost" type="button" onClick={() => void updateShare('DELETE')}>Revoke share link</button>
+                      <button className="btn" type="button" onClick={() => void updateShare('DELETE')}>Revoke share link</button>
                     </div>
                   </>
                 ) : (
-                  <button className="btn btn-ghost" type="button" onClick={() => void updateShare('POST')}>Share</button>
+                  <button className="btn" type="button" onClick={() => void updateShare('POST')}>Share</button>
                 )}
                 {shareError && <div className="error-banner">{shareError}</div>}
                 <h3 className="section-title">File Tree</h3>
@@ -251,7 +226,7 @@ export default function RepoAnalysisPage() {
                     <div className="file-tree">
                       <TreeView nodes={tree} />
                     </div>
-                    <Link className="btn btn-ghost" to={`/dashboard?project=${analysis.projectId}`}>Open project</Link>
+                    <Link className="btn" to={`/dashboard?project=${analysis.projectId}`}>Open project</Link>
                   </>
                 )}
               </>
