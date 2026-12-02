@@ -7,7 +7,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string;
-  login: (connection: Connection) => Promise<void>;
+  login: (connection: Connection, returnTo?: string) => Promise<void>;
   logout: () => void;
   apiFetch: (input: string, init?: RequestInit) => Promise<Response>;
 }

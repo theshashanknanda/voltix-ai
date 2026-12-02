@@ -40,7 +40,10 @@ function AuthBridge({ children }: { children: ReactNode }) {
     isAuthenticated,
     isLoading,
     error: error ? 'Sign-in was canceled or failed. Please try again.' : '',
-    login: (connection) => loginWithRedirect({ authorizationParams: { connection, prompt: 'select_account' } }),
+    login: (connection, returnTo) => loginWithRedirect({
+      authorizationParams: { connection, prompt: 'select_account' },
+      appState: returnTo ? { returnTo } : undefined,
+    }),
     logout,
     apiFetch,
   };
@@ -59,6 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cacheLocation="localstorage"
       useRefreshTokens
       useRefreshTokensFallback
+      onRedirectCallback={appState => {
+        // Same-origin paths only, so a crafted link cannot bounce users off-site after login.
+        const target = appState?.returnTo && new URL(appState.returnTo, window.location.origin);
+        if (target && target.origin === window.location.origin) window.location.replace(target.href);
+        else window.history.replaceState({}, document.title, window.location.pathname);
+      }}
     >
       <AuthBridge>{children}</AuthBridge>
     </Auth0Provider>

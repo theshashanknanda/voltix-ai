@@ -15,7 +15,9 @@ const mockTx = {
       mockDb.projects.push(project);
       return project;
     },
-    findFirst: async ({ where }: Row) => mockDb.projects.find((p) => p.id === where.id && p.userId === where.userId) ?? null,
+    findFirst: async ({ where }: Row) => mockDb.projects.find((p) => p.id === where.id
+      && (where.OR ? where.OR.some((c: Row) => c.userId === p.userId) : p.userId === where.userId)) ?? null,
+    findUnique: async ({ where }: Row) => mockDb.projects.find((p) => p.id === where.id) ?? null,
   },
   analysis: {
     create: async ({ data }: Row) => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../auth/authContext';
 import { API_BASE_URL } from '../config';
 import CodeViewer from '../components/CodeViewer';
 import FileTree from '../components/FileTree';
@@ -23,6 +24,12 @@ export default function SharedProjectPage() {
   const [selectedFile, setSelectedFile] = useState<SharedFile | null>(null);
   const [openTabPaths, setOpenTabPaths] = useState<string[]>([]);
   const [treeWidth, setTreeWidth] = useState(180);
+  const { isAuthenticated, apiFetch } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [copying, setCopying] = useState(false);
+  const [copyError, setCopyError] = useState('');
+  const [copyUpgrade, setCopyUpgrade] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -43,6 +50,24 @@ export default function SharedProjectPage() {
       });
     return () => controller.abort();
   }, [token]);
+
+  const saveCopy = async () => {
+    setCopying(true);
+    setCopyError('');
+    setCopyUpgrade(false);
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/api/shared/projects/${encodeURIComponent(token ?? '')}/fork`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        setCopyUpgrade(res.status === 402);
+        throw new Error(data.error || 'Unable to save a copy.');
+      }
+      navigate(`/dashboard?project=${encodeURIComponent(data.projectId)}`);
+    } catch (err: unknown) {
+      setCopyError(err instanceof Error ? err.message : 'Unable to save a copy.');
+      setCopying(false);
+    }
+  };
 
   const handleFileSelect = useCallback((f: SharedFile) => {
     setOpenTabPaths((prev) => (prev.includes(f.path) ? prev : [...prev, f.path]));
@@ -102,7 +127,20 @@ export default function SharedProjectPage() {
                 <span className="pill">{project.files.length} files</span>
                 <span className="muted">Created {new Date(project.createdAt).toLocaleString()}</span>
               </div>
+              {isAuthenticated ? (
+                <button className="btn btn-primary" type="button" disabled={copying} onClick={() => void saveCopy()}>
+                  {copying ? 'Saving copy...' : 'Save copy to my projects'}
+                </button>
+              ) : (
+                <Link className="btn btn-primary" to={`/auth?returnTo=${encodeURIComponent(location.pathname)}`}>Sign in to save a copy</Link>
+              )}
             </div>
+            {copyError && (
+              <div className="error-banner" role="alert">
+                {copyError}
+                {copyUpgrade && <Link className="btn btn-primary" to="/billing">View plans</Link>}
+              </div>
+            )}
 
             <section className="code-layout">
               <div

@@ -10,35 +10,45 @@ import { SHARE_SECRET_MESSAGE } from '../secrets';
 const app = express(); app.use(express.json()); app.use('/api', analysesRouter, projectsRouter);
 beforeEach(() => { jest.clearAllMocks(); });
 
+// Projects check access with findFirst, then load the row by id with findUnique.
+const ownedProject = (row: object) => {
+  mockProject.findFirst.mockResolvedValue({ id: 'mine', userId: 'test-user', members: [] });
+  mockProject.findUnique.mockResolvedValue(row);
+};
+
 describe.each([
   ['analyses', mockAnalysis, { id: 'mine', explanation: 'Clean code.', shareToken: null }],
   ['projects', mockProject, { id: 'mine', shareToken: null, files: [{ path: 'a.js', content: 'run()' }], analyses: [{ explanation: 'ok' }] }],
 ] as const)('%s share links', (kind, model, owned) => {
+  const own = (row: object) => kind === 'projects' ? ownedProject(row) : model.findFirst.mockResolvedValue(row);
   it('creates a token for the owner, serves it publicly, and 404s after revoke', async () => {
-    model.findFirst.mockResolvedValue(owned);
+    own(owned);
     model.update.mockImplementation(({ data }) => Promise.resolve({ shareToken: data.shareToken }));
     const created = await request(app).post(`/api/${kind}/mine/share`).set(authHeader());
     expect(created.status).toBe(200);
     expect(created.body.shareToken).toMatch(/^[\w-]{32}$/);
-    expect(model.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'mine', userId: 'test-user' } }));
+    expect(model.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: kind === 'analyses'
+      ? { id: 'mine', userId: 'test-user' } : expect.objectContaining({ id: 'mine', OR: expect.arrayContaining([{ userId: 'test-user' }]) }) }));
 
     model.findUnique.mockResolvedValue({ createdAt: new Date() });
     const shared = await request(app).get(`/api/shared/${kind}/${created.body.shareToken}`);
     expect(shared.status).toBe(200);
-    const select = model.findUnique.mock.calls[0][0].select;
-    expect(model.findUnique.mock.calls[0][0].where).toEqual({ shareToken: created.body.shareToken });
-    expect(select).not.toHaveProperty('userId'); expect(select).not.toHaveProperty('chat'); expect(select).not.toHaveProperty('projectId');
-    if (kind === 'projects') expect(select).toEqual(expect.objectContaining({ files: expect.anything(), analyses: expect.anything() }));
+    const [query] = model.findUnique.mock.lastCall;
+    expect(query.where).toEqual({ shareToken: created.body.shareToken });
+    expect(query.select).not.toHaveProperty('userId'); expect(query.select).not.toHaveProperty('chat'); expect(query.select).not.toHaveProperty('projectId');
+    if (kind === 'projects') expect(query.select).toEqual(expect.objectContaining({ files: expect.anything(), analyses: expect.anything() }));
 
     model.updateMany.mockResolvedValue({ count: 1 });
+    model.update.mockResolvedValue({});
     const revoked = await request(app).delete(`/api/${kind}/mine/share`).set(authHeader());
     expect(revoked.body).toEqual({ ok: true });
-    expect(model.updateMany).toHaveBeenCalledWith({ where: { id: 'mine', userId: 'test-user' }, data: { shareToken: null } });
+    if (kind === 'analyses') expect(model.updateMany).toHaveBeenCalledWith({ where: { id: 'mine', userId: 'test-user' }, data: { shareToken: null } });
+    else expect(model.update).toHaveBeenLastCalledWith({ where: { id: 'mine' }, data: { shareToken: null } });
     model.findUnique.mockResolvedValue(null);
     expect((await request(app).get(`/api/shared/${kind}/${created.body.shareToken}`)).status).toBe(404);
   });
   it('returns the existing token instead of minting a new one', async () => {
-    model.findFirst.mockResolvedValue({ ...owned, shareToken: 'existing' });
+    own({ ...owned, shareToken: 'existing' });
     const response = await request(app).post(`/api/${kind}/mine/share`).set(authHeader());
     expect(response.body).toEqual({ shareToken: 'existing' }); expect(model.update).not.toHaveBeenCalled();
   });
@@ -61,7 +71,7 @@ it.each([
   ['project file content', 'projects', mockProject, { id: 'mine', shareToken: null, files: [{ path: 'k.txt', content: '-----BEGIN RSA PRIVATE KEY-----' }], analyses: [] }],
   ['linked analysis', 'projects', mockProject, { id: 'mine', shareToken: null, files: [], analyses: [{ explanation: 'password = "hunter2hunter2"' }] }],
 ] as const)('refuses to share when the %s contains a secret', async (_label, kind, model, row) => {
-  model.findFirst.mockResolvedValue(row);
+  if (kind === 'projects') ownedProject(row); else model.findFirst.mockResolvedValue(row);
   const response = await request(app).post(`/api/${kind}/mine/share`).set(authHeader());
   expect(response.status).toBe(400); expect(response.body).toEqual({ error: SHARE_SECRET_MESSAGE });
   expect(model.update).not.toHaveBeenCalled();

@@ -4,7 +4,7 @@ import { HttpError } from '../errors';
 
 export type ImportedFile = { path: string; name: string; content: string; language: string };
 export type ImportedProject = {
-  source: 'github' | 'zip'; label: string; files: ImportedFile[];
+  source: string; label: string; files: ImportedFile[];
   metadata: Prisma.InputJsonObject;
   repositoryUrl?: string;
 };

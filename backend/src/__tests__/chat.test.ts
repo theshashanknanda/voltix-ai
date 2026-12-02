@@ -20,7 +20,10 @@ jest.mock('openai', () => jest.fn().mockImplementation(() => ({
 })));
 jest.mock('../database/prismaClient', () => ({
   prisma: {
-    project: { findFirst: mockFind, update: mockProjectUpdate },
+    project: {
+      findFirst: jest.fn(async ({ where }) => ({ id: where.id, userId: 'test-user', members: [] })),
+      findUnique: mockFind, update: mockProjectUpdate,
+    },
     projectFile: { update: mockFileUpdate },
     $transaction: (work: (tx: unknown) => Promise<unknown>) => work(mockTx),
   },

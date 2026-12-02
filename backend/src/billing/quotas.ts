@@ -3,8 +3,8 @@ import { prisma } from '../database/prismaClient';
 import { HttpError } from '../errors';
 
 export const PLAN_LIMITS = {
-  FREE: { chatMessages: 20, savedProjects: 1 },
-  PRO: { chatMessages: 500, savedProjects: 20 },
+  FREE: { chatMessages: 20, savedProjects: 1, collaboratorsPerProject: 1 },
+  PRO: { chatMessages: 500, savedProjects: 20, collaboratorsPerProject: 10 },
 } as const;
 
 export const limitsFor = (plan: User['plan']) => PLAN_LIMITS[plan];

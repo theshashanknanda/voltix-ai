@@ -48,6 +48,7 @@ model Project {
   label     String
   files     ProjectFile[]
   analyses  Analysis[]
+  members   ProjectMember[]
   // Import stats, including truncated/skipped counts and the warning shown after import.
   metadata  Json
   chat      Json     @default("[]")
@@ -69,6 +70,26 @@ model ProjectFile {
 
   @@index([projectId])
   @@map("project_files")
+}
+
+enum ProjectRole {
+  VIEWER
+  EDITOR
+}
+
+// Invites match the signed-in user's email (stored trimmed and lowercased),
+// so an invite works before the teammate's first sign-in.
+model ProjectMember {
+  id        String      @id @default(uuid())
+  projectId String
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  email     String
+  role      ProjectRole
+  createdAt DateTime    @default(now())
+
+  @@unique([projectId, email])
+  @@index([email])
+  @@map("project_members")
 }
 
 model StripeEvent {
